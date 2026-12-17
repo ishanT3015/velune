@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import TopBar from "./TopBar";
 import AsciiField from "./AsciiField";
 import { RemixIcon as RetryIcon, SparkleIcon } from "./Icons";
-import { getVideo, markDone, markFailed, type Video } from "@/lib/videos";
+import { getVideo, markDone, markFailed, updateVideo, type Video } from "@/lib/videos";
 import { haptic } from "@/lib/feel";
 import { go } from "@/lib/nav";
 
@@ -24,6 +24,9 @@ const DEMO_STEPS = [
 ];
 
 type Phase = "queued" | "running" | "done" | "failed";
+
+// Videos whose prompt is being sent right now (stops a double send if the screen remounts).
+const starting = new Set<string>();
 
 // Turn backend errors into a reason people can act on.
 function friendlyError(raw?: string) {
@@ -69,7 +72,7 @@ export default function GeneratingScreen() {
     }
 
     // Demo mode: a fixed fake timer.
-    if (!v.real || !v.jobId) {
+    if (!v.real) {
       const start = performance.now();
       let lastStep = 0;
       const timer = window.setInterval(() => {
@@ -110,10 +113,40 @@ export default function GeneratingScreen() {
       }
     }, 100);
 
+    let jobId = v.jobId;
+
+    const fail = (msg: string) => {
+      state = "failed";
+      stopped = true;
+      markFailed(id, msg);
+      setPhase("failed");
+      setError(msg);
+      haptic(30);
+    };
+
+    // Send the prompt from here, so the loading screen shows instantly after tapping generate.
+    const startJob = async () => {
+      try {
+        const res = await fetch("/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: v.sendPrompt ?? v.prompt, length: v.length }),
+        });
+        const data = (await res.json()) as { id?: string; error?: string };
+        if (!res.ok || !data.id) throw new Error(data.error || "Couldn't start your video. Try again.");
+        jobId = data.id;
+        updateVideo(id, { jobId });
+        return true;
+      } catch (e) {
+        fail(e instanceof Error ? e.message : "Couldn't start your video. Try again.");
+        return false;
+      }
+    };
+
     const poll = async () => {
       if (stopped) return;
       try {
-        const res = await fetch(`/api/status?id=${v.jobId}`, { cache: "no-store" });
+        const res = await fetch(`/api/status?id=${jobId}`, { cache: "no-store" });
         const d = (await res.json()) as { status?: string; started?: number; now?: number; url?: string; error?: string };
         if (d.status === "running" && state !== "running") {
           state = "running";
@@ -129,13 +162,7 @@ export default function GeneratingScreen() {
           finish(id, d.url);
           return;
         } else if (d.status === "failed") {
-          state = "failed";
-          stopped = true;
-          const msg = friendlyError(d.error);
-          markFailed(id, msg);
-          setPhase("failed");
-          setError(msg);
-          haptic(30);
+          fail(friendlyError(d.error));
           return;
         }
       } catch {
@@ -143,7 +170,25 @@ export default function GeneratingScreen() {
       }
       if (!stopped) window.setTimeout(poll, POLL_MS);
     };
-    poll();
+    if (jobId) poll();
+    else if (!starting.has(id)) {
+      starting.add(id);
+      startJob().then((ok) => {
+        if (ok && !stopped) poll();
+      });
+    } else {
+      // already being sent (screen remounted): wait for the job id to land, then poll
+      const wait = window.setInterval(() => {
+        const j = getVideo(id)?.jobId;
+        if (j || stopped) {
+          window.clearInterval(wait);
+          if (j && !stopped) {
+            jobId = j;
+            poll();
+          }
+        }
+      }, 300);
+    }
 
     return () => {
       stopped = true;

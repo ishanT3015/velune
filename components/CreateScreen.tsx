@@ -68,6 +68,7 @@ export default function CreateScreen() {
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLButtonElement>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const placeholder = useTypewriter(!prompt && !focused);
 
@@ -106,7 +107,10 @@ export default function CreateScreen() {
   useEffect(() => {
     if (!menuOpen) return;
     const onDown = (e: PointerEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+      const t = e.target as Node;
+      // taps on the pill itself are handled by its own toggle
+      if (pillRef.current?.contains(t)) return;
+      if (menuRef.current && !menuRef.current.contains(t)) setMenuOpen(false);
     };
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
     document.addEventListener("pointerdown", onDown);
@@ -146,32 +150,20 @@ export default function CreateScreen() {
     const fullPrompt = prompt.trim() + (camera ? `. Camera: ${camera.toLowerCase()}.` : "");
 
     if (real) {
-      try {
-        const res = await fetch("/api/generate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt: fullPrompt, length }),
-        });
-        const data = (await res.json()) as { id?: string; error?: string };
-        if (!res.ok || !data.id) throw new Error(data.error || "Couldn't start your video. Try again.");
-        addVideo({
-          id,
-          prompt: prompt.trim(),
-          model,
-          length,
-          hasImage: false,
-          createdAt: Date.now(),
-          status: "generating",
-          real: true,
-          jobId: data.id,
-          camera: camera ?? undefined,
-        });
-        go(router, `/generating?id=${id}`);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Couldn't start your video. Try again.");
-        setLeaving(false);
-        haptic(30);
-      }
+      // go straight to the loading screen; it sends the prompt, so there's no blank wait here
+      addVideo({
+        id,
+        prompt: prompt.trim(),
+        model,
+        length,
+        hasImage: false,
+        createdAt: Date.now(),
+        status: "generating",
+        real: true,
+        camera: camera ?? undefined,
+        sendPrompt: fullPrompt,
+      });
+      go(router, `/generating?id=${id}`);
       return;
     }
 
@@ -394,7 +386,7 @@ export default function CreateScreen() {
               className={`pill tap ${menuOpen ? "is-open" : ""}`}
               aria-haspopup="listbox"
               aria-expanded={menuOpen}
-              onPointerDown={(e) => e.stopPropagation()}
+              ref={pillRef}
               onClick={() => {
                 haptic();
                 setMenuOpen((o) => !o);

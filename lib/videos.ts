@@ -17,6 +17,7 @@ export type Video = {
   error?: string;
   refs?: number;
   camera?: string;
+  sendPrompt?: string; // full prompt sent to the backend (with camera move)
 };
 
 export const MODELS = [
@@ -60,6 +61,10 @@ export function getVideo(id: string | null): Video | undefined {
 
 export function markDone(id: string, url?: string) {
   save(loadVideos().map((v) => (v.id === id ? { ...v, status: "done", ...(url ? { url } : {}) } : v)));
+}
+
+export function updateVideo(id: string, patch: Partial<Video>) {
+  save(loadVideos().map((v) => (v.id === id ? { ...v, ...patch } : v)));
 }
 
 export function removeVideo(id: string) {
