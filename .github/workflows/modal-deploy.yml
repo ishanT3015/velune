@@ -19,15 +19,26 @@ jobs:
       MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
       MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: pip install modal
+      - name: Check Modal login
+        run: |
+          if [ -z "$MODAL_TOKEN_ID" ] || [ -z "$MODAL_TOKEN_SECRET" ]; then
+            echo "::error::Add MODAL_TOKEN_ID and MODAL_TOKEN_SECRET in repo Settings > Secrets and variables > Actions"; exit 1
+          fi
+          modal profile current
       - name: Hugging Face token secret
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
-        run: modal secret create velune-hf "HF_TOKEN=${HF_TOKEN}" --force
+        run: |
+          if [ -n "$HF_TOKEN" ]; then
+            modal secret create velune-hf "HF_TOKEN=${HF_TOKEN}" --force
+          else
+            modal secret create velune-hf "VELUNE_NO_HF=1" --force
+          fi
       - name: Deploy
         run: modal deploy modal/velune_h3.py
       - name: Download weights
