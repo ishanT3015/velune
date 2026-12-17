@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import TopBar from "./TopBar";
 import { DownloadIcon, PlayIcon, RemixIcon, ShareIcon } from "./Icons";
-import { getVideo, SAMPLE, type Video } from "@/lib/videos";
+import DemoClip, { DEMO_DURATION } from "./DemoClip";
+import { getVideo, type Video } from "@/lib/videos";
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -14,9 +15,8 @@ export default function ResultScreen() {
   const [video, setVideo] = useState<Video | undefined>();
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
-  const [duration, setDuration] = useState(10);
+  const duration = DEMO_DURATION;
   const [toast, setToast] = useState<string | null>(null);
-  const ref = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     setVideo(getVideo(id));
@@ -28,12 +28,7 @@ export default function ResultScreen() {
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  const toggle = () => {
-    const v = ref.current;
-    if (!v) return;
-    if (v.paused) void v.play();
-    else v.pause();
-  };
+  const toggle = () => setPlaying((p) => !p);
 
   const share = async () => {
     const data = { title: "Made with Velune", text: video?.prompt ?? "A video made with Velune", url: window.location.href };
@@ -56,20 +51,9 @@ export default function ResultScreen() {
       <TopBar title="Your video" />
 
       <div className="player">
-        <video
-          ref={ref}
-          src={SAMPLE.src}
-          poster={SAMPLE.poster}
-          playsInline
-          loop
-          preload="metadata"
-          onClick={toggle}
-          onPlay={() => setPlaying(true)}
-          onPause={() => setPlaying(false)}
-          onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
-          onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 10)}
-          aria-label={`Video: ${prompt}`}
-        />
+        <button type="button" className="clip-tap" onClick={toggle} aria-label={playing ? "Pause video" : "Play video"}>
+          <DemoClip playing={playing} onTime={setTime} label={`Video: ${prompt}`} />
+        </button>
         {!playing && (
           <button type="button" className="play" aria-label="Play video" onClick={toggle}>
             <PlayIcon />
@@ -90,12 +74,12 @@ export default function ResultScreen() {
       <p className="demo-note">Demo mode · this is a sample video</p>
 
       <div className="result-actions">
-        <a className="action" href={SAMPLE.src} download="velune-video.mp4">
+        <button type="button" className="action" onClick={() => setToast("Saving turns on with real videos")}>
           <span className="action-circle dark">
             <DownloadIcon />
           </span>
           Save
-        </a>
+        </button>
         <button type="button" className="action" onClick={share}>
           <span className="action-circle">
             <ShareIcon />

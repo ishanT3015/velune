@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import TopBar from "./TopBar";
-import { loadVideos, SAMPLE, type Video } from "@/lib/videos";
+import DemoClip from "./DemoClip";
+import { loadVideos, type Video } from "@/lib/videos";
 
 export default function LibraryScreen() {
   const [videos, setVideos] = useState<Video[] | null>(null);
@@ -32,8 +33,7 @@ export default function LibraryScreen() {
           {videos.map((v) => (
             <Link key={v.id} href={`/video?id=${v.id}`} className="tile">
               <div className="tile-img">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={SAMPLE.poster} alt="" />
+                <DemoClip still />
                 <span className="tile-badge">{v.length}</span>
               </div>
               <p>{v.prompt}</p>

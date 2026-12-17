@@ -17,8 +17,6 @@ export const MODELS = [
   { id: "minimax-h3", name: "MiniMax H3", blurb: "Cinematic video with sound" },
 ] as const;
 
-export const SAMPLE = { src: "/sample.mp4", poster: "/sample-poster.jpg" };
-
 const KEY = "velune.videos.v1";
 
 // Photos picked this session (not saved, to keep storage small).
