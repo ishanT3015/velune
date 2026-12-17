@@ -1,7 +1,18 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { BackIcon } from "./Icons";
 
-export default function TopBar({ title, back = "/", brand = false }: { title: string; back?: string; brand?: boolean }) {
+export default function TopBar({
+  title,
+  back = "/",
+  brand = false,
+  action,
+}: {
+  title: string;
+  back?: string;
+  brand?: boolean;
+  action?: ReactNode;
+}) {
   return (
     <header className="header">
       <Link href={back} className="icon-btn tap" aria-label="Back">
@@ -17,7 +28,7 @@ export default function TopBar({ title, back = "/", brand = false }: { title: st
           title
         )}
       </span>
-      <span className="spacer-44" />
+      {action ?? <span className="spacer-44" />}
     </header>
   );
 }

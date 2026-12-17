@@ -5,9 +5,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import TopBar from "./TopBar";
 import AsciiField from "./AsciiField";
-import { BellIcon, CheckIcon } from "./Icons";
+import { BellIcon, CheckIcon, RemixIcon as RetryIcon, SparkleIcon } from "./Icons";
 import { getVideo, markDone, markFailed, type Video } from "@/lib/videos";
 import { haptic } from "@/lib/feel";
+import { go } from "@/lib/nav";
 
 const DEMO_MS = 7000; // fake render time in demo mode
 
@@ -46,7 +47,7 @@ export default function GeneratingScreen() {
         /* some phones only allow notifications from an installed app */
       }
     }
-    window.setTimeout(() => router.replace(`/video?id=${videoId}`), 260);
+    window.setTimeout(() => go(router, `/video?id=${videoId}`, true), 260);
   };
 
   useEffect(() => {
@@ -183,7 +184,16 @@ export default function GeneratingScreen() {
       <div className="screen">
         <TopBar title="Velune" brand />
         <div className="empty">
-          <p className="sub">Nothing is being created right now.</p>
+          <span className="empty-halo" aria-hidden="true" />
+          <span className="empty-badge pop">
+            <SparkleIcon size={22} />
+          </span>
+          <div>
+            <p className="empty-title">Nothing rendering</p>
+            <p className="sub" style={{ margin: "6px 0 0" }}>
+              Start a video and it shows up here.
+            </p>
+          </div>
           <Link className="dark-btn tap" href="/">
             Make a video
           </Link>
@@ -197,6 +207,10 @@ export default function GeneratingScreen() {
       <div className="screen">
         <TopBar title="Velune" brand />
         <div className="empty">
+          <span className="empty-halo is-warm" aria-hidden="true" />
+          <span className="empty-badge pop">
+            <RetryIcon />
+          </span>
           <div>
             <p className="empty-title">That didn&apos;t work</p>
             <p className="sub" style={{ margin: "6px 0 0" }}>
@@ -205,6 +219,9 @@ export default function GeneratingScreen() {
           </div>
           <Link className="dark-btn tap" href={`/?prompt=${encodeURIComponent(video.prompt)}`}>
             Try again
+          </Link>
+          <Link className="ghost-link" href="/library">
+            Your videos
           </Link>
         </div>
       </div>
@@ -243,7 +260,8 @@ export default function GeneratingScreen() {
           <p>{video.prompt}</p>
           <span>
             {video.length} · 9:16 · {video.model}
-            {video.hasImage ? " · From your photo" : ""}
+            {video.refs ? ` · ${video.refs} ref${video.refs > 1 ? "s" : ""}` : video.hasImage ? " · From your photo" : ""}
+            {video.camera ? ` · ${video.camera}` : ""}
           </span>
         </div>
       </section>

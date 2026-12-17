@@ -15,6 +15,8 @@ export type Video = {
   jobId?: string;
   url?: string;
   error?: string;
+  refs?: number;
+  camera?: string;
 };
 
 export const MODELS = [
@@ -58,6 +60,10 @@ export function getVideo(id: string | null): Video | undefined {
 
 export function markDone(id: string, url?: string) {
   save(loadVideos().map((v) => (v.id === id ? { ...v, status: "done", ...(url ? { url } : {}) } : v)));
+}
+
+export function removeVideo(id: string) {
+  save(loadVideos().filter((v) => v.id !== id));
 }
 
 export function markFailed(id: string, error: string) {

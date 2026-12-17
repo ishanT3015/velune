@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import TopBar from "./TopBar";
-import { CheckIcon, DownloadIcon, PlayIcon, RemixIcon, ShareIcon } from "./Icons";
+import { CheckIcon, DownloadIcon, PauseIcon, PlayIcon, RemixIcon, ShareIcon, SoundIcon, SparkleIcon } from "./Icons";
 import DemoClip, { DEMO_DURATION } from "./DemoClip";
 import { getVideo, type Video } from "@/lib/videos";
 import { haptic } from "@/lib/feel";
@@ -14,14 +14,21 @@ const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).p
 export default function ResultScreen() {
   const id = useSearchParams().get("id");
   const [video, setVideo] = useState<Video | undefined>();
+  const [loaded, setLoaded] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(DEMO_DURATION);
+  const [muted, setMuted] = useState(false);
+  const [scrubbing, setScrubbing] = useState(false);
+  const [showControls, setShowControls] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const hideTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     setVideo(getVideo(id));
+    setLoaded(true);
   }, [id]);
 
   useEffect(() => {
@@ -29,6 +36,20 @@ export default function ResultScreen() {
     const t = window.setTimeout(() => setToast(null), 2200);
     return () => window.clearTimeout(t);
   }, [toast]);
+
+  // controls fade away while playing, come back on tap
+  const wake = () => {
+    setShowControls(true);
+    window.clearTimeout(hideTimer.current);
+    hideTimer.current = window.setTimeout(() => setShowControls(false), 2200);
+  };
+  useEffect(() => {
+    if (!playing) {
+      window.clearTimeout(hideTimer.current);
+      setShowControls(true);
+    } else wake();
+    return () => window.clearTimeout(hideTimer.current);
+  }, [playing]);
 
   const src = video?.url;
 
@@ -41,6 +62,16 @@ export default function ResultScreen() {
       return;
     }
     setPlaying((p) => !p);
+  };
+
+  const seekTo = (clientX: number) => {
+    const track = trackRef.current;
+    const el = videoRef.current;
+    if (!track || !el || !src) return;
+    const r = track.getBoundingClientRect();
+    const t = Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * (el.duration || duration);
+    el.currentTime = t;
+    setTime(t);
   };
 
   const share = async () => {
@@ -59,13 +90,38 @@ export default function ResultScreen() {
     }
   };
 
+  if (loaded && id && !video) {
+    return (
+      <div className="screen">
+        <TopBar title="Your video" />
+        <div className="empty">
+          <span className="empty-halo" aria-hidden="true" />
+          <span className="empty-badge pop">
+            <SparkleIcon size={22} />
+          </span>
+          <div>
+            <p className="empty-title">Video not found</p>
+            <p className="sub" style={{ margin: "6px 0 0" }}>
+              It may have been made on another device.
+            </p>
+          </div>
+          <Link className="dark-btn tap" href="/library">
+            Your videos
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   const prompt = video?.prompt ?? "Rainy Tokyo at night, neon on wet streets";
+  const pct = Math.min(100, (time / duration) * 100);
+  const meta = [video?.length, "9:16", video?.model ?? "MiniMax H3", video?.camera].filter(Boolean).join(" · ");
 
   return (
-    <div className="screen">
-      <TopBar title="Your video" />
+    <div className="screen result">
+      <TopBar title="Your video" back="/library" />
 
-      <div className="player">
+      <div className={`player ${showControls ? "" : "controls-hidden"}`} onPointerMove={() => playing && wake()}>
         {src ? (
           <video
             ref={videoRef}
@@ -74,11 +130,12 @@ export default function ResultScreen() {
             playsInline
             preload="auto"
             loop
+            muted={muted}
             aria-label={`Video: ${prompt}`}
-            onClick={toggle}
+            onClick={() => (playing && !showControls ? wake() : toggle())}
             onPlay={() => setPlaying(true)}
             onPause={() => setPlaying(false)}
-            onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+            onTimeUpdate={(e) => !scrubbing && setTime(e.currentTarget.currentTime)}
             onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || DEMO_DURATION)}
           />
         ) : (
@@ -86,14 +143,51 @@ export default function ResultScreen() {
             <DemoClip playing={playing} onTime={setTime} label={`Video: ${prompt}`} />
           </button>
         )}
-        {!playing && (
-          <button type="button" className="play" aria-label="Play video" onClick={toggle}>
-            <PlayIcon />
+
+        <div className="player-shade" aria-hidden="true" />
+
+        <button type="button" className={`play ${playing ? "is-playing" : ""}`} aria-label={playing ? "Pause video" : "Play video"} onClick={toggle}>
+          {playing ? <PauseIcon /> : <PlayIcon />}
+        </button>
+
+        {src && (
+          <button
+            type="button"
+            className="sound-btn tap"
+            aria-label={muted ? "Turn sound on" : "Mute"}
+            onClick={() => {
+              haptic();
+              setMuted((m) => !m);
+            }}
+          >
+            <SoundIcon muted={muted} />
           </button>
         )}
-        <div className="scrub" aria-hidden="true">
-          <div className="scrub-track">
-            <div className="scrub-fill" style={{ width: `${Math.min(100, (time / duration) * 100)}%` }} />
+
+        <div className="scrub">
+          <div
+            ref={trackRef}
+            className={`scrub-hit ${scrubbing ? "is-scrubbing" : ""}`}
+            role="slider"
+            aria-label="Seek"
+            aria-valuemin={0}
+            aria-valuemax={Math.round(duration)}
+            aria-valuenow={Math.round(time)}
+            onPointerDown={(e) => {
+              if (!src) return;
+              setScrubbing(true);
+              e.currentTarget.setPointerCapture(e.pointerId);
+              seekTo(e.clientX);
+              haptic(4);
+            }}
+            onPointerMove={(e) => scrubbing && seekTo(e.clientX)}
+            onPointerUp={() => setScrubbing(false)}
+            onPointerCancel={() => setScrubbing(false)}
+          >
+            <div className="scrub-track">
+              <div className="scrub-fill" style={{ width: `${pct}%` }} />
+            </div>
+            {src && <span className="scrub-knob" style={{ left: `${pct}%` }} />}
           </div>
           <div className="scrub-time">
             <span>{fmt(time)}</span>
@@ -102,47 +196,36 @@ export default function ResultScreen() {
         </div>
       </div>
 
-      <p className="caption rise" style={{ animationDelay: "60ms" }}>
-        {prompt}
-      </p>
-      <p className="demo-note rise" style={{ animationDelay: "90ms" }}>
-        {src ? "Made with MiniMax H3" : "Demo mode · this is a sample video"}
-      </p>
+      <div className="result-info rise" style={{ animationDelay: "60ms" }}>
+        <p className="caption">{prompt}</p>
+        <p className="result-meta">{meta}</p>
+        <p className="demo-note">{src ? "Made with MiniMax H3" : "Demo mode · this is a sample video"}</p>
+      </div>
 
-      <div className="result-actions rise" style={{ animationDelay: "120ms" }}>
+      <div className="result-bar rise" style={{ animationDelay: "120ms" }}>
         {src ? (
-          <a className="action" href={src} download={`velune-${video?.id}.mp4`} target="_blank" rel="noreferrer" onClick={() => haptic()}>
-            <span className="action-circle dark">
-              <DownloadIcon />
-            </span>
-            Save
+          <a className="save-btn tap" href={src} download={`velune-${video?.id}.mp4`} target="_blank" rel="noreferrer" onClick={() => haptic()}>
+            <DownloadIcon />
+            Save video
           </a>
         ) : (
           <button
             type="button"
-            className="action"
+            className="save-btn tap"
             onClick={() => {
               haptic();
               setToast("Saving turns on with real videos");
             }}
           >
-            <span className="action-circle dark">
-              <DownloadIcon />
-            </span>
-            Save
+            <DownloadIcon />
+            Save video
           </button>
         )}
-        <button type="button" className="action" onClick={share}>
-          <span className="action-circle">
-            <ShareIcon />
-          </span>
-          Share
+        <button type="button" className="square-btn tap" onClick={share} aria-label="Share">
+          <ShareIcon />
         </button>
-        <Link className="action" href={`/?prompt=${encodeURIComponent(prompt)}`} onClick={() => haptic()}>
-          <span className="action-circle">
-            <RemixIcon />
-          </span>
-          Remix
+        <Link className="square-btn tap" href={`/?prompt=${encodeURIComponent(prompt)}`} onClick={() => haptic()} aria-label="Remix this prompt">
+          <RemixIcon />
         </Link>
       </div>
 

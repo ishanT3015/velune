@@ -3,11 +3,14 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUpIcon, CheckIcon, ChevronIcon, GridIcon, PlusIcon, XIcon } from "./Icons";
+import { ArrowUpIcon, CameraIcon, CheckIcon, ChevronIcon, GridIcon, ImagesIcon, PlusIcon, XIcon } from "./Icons";
 import { addVideo, imageCache, isRealMode, MODELS, newId, type Length } from "@/lib/videos";
 import { haptic, IDEAS, reducedMotion } from "@/lib/feel";
+import { go } from "@/lib/nav";
 
 const LENGTHS: Length[] = ["5s", "10s", "15s"];
+const MAX_REFS = 3;
+const CAMERAS = ["Dolly in", "Orbit", "Drone shot", "Handheld", "Slow motion", "Close-up"];
 
 // Types prompt ideas into the empty box, one letter at a time.
 function useTypewriter(active: boolean) {
@@ -54,7 +57,11 @@ export default function CreateScreen() {
   const [model] = useState<string>(MODELS[0].name);
   const [menuOpen, setMenuOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const [image, setImage] = useState<string | null>(null);
+  const [refs, setRefs] = useState<string[]>([]);
+  const [camera, setCamera] = useState<string | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const addRef = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [real, setReal] = useState(false);
@@ -82,6 +89,21 @@ export default function CreateScreen() {
   }, [prompt]);
 
   useEffect(() => {
+    if (!addOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (addRef.current && !addRef.current.contains(e.target as Node)) setAddOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [addOpen]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(null), 2200);
+    return () => window.clearTimeout(t);
+  }, [toast]);
+
+  useEffect(() => {
     if (!menuOpen) return;
     const onDown = (e: PointerEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
@@ -95,18 +117,20 @@ export default function CreateScreen() {
     };
   }, [menuOpen]);
 
-  const pickImage = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (image) URL.revokeObjectURL(image);
-    setImage(URL.createObjectURL(file));
-    haptic();
+  const pickImages = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []).slice(0, MAX_REFS - refs.length);
+    if (files.length) {
+      setRefs((r) => [...r, ...files.map((f) => URL.createObjectURL(f))].slice(0, MAX_REFS));
+      haptic();
+    }
     e.target.value = "";
   };
 
-  const removeImage = () => {
-    if (image) URL.revokeObjectURL(image);
-    setImage(null);
+  const removeRef = (i: number) => {
+    setRefs((r) => {
+      URL.revokeObjectURL(r[i]);
+      return r.filter((_, j) => j !== i);
+    });
     haptic();
   };
 
@@ -119,12 +143,14 @@ export default function CreateScreen() {
     setError(null);
     const id = newId();
 
+    const fullPrompt = prompt.trim() + (camera ? `. Camera: ${camera.toLowerCase()}.` : "");
+
     if (real) {
       try {
         const res = await fetch("/api/generate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt: prompt.trim(), length }),
+          body: JSON.stringify({ prompt: fullPrompt, length }),
         });
         const data = (await res.json()) as { id?: string; error?: string };
         if (!res.ok || !data.id) throw new Error(data.error || "Couldn't start your video. Try again.");
@@ -138,8 +164,9 @@ export default function CreateScreen() {
           status: "generating",
           real: true,
           jobId: data.id,
+          camera: camera ?? undefined,
         });
-        router.push(`/generating?id=${id}`);
+        go(router, `/generating?id=${id}`);
       } catch (e) {
         setError(e instanceof Error ? e.message : "Couldn't start your video. Try again.");
         setLeaving(false);
@@ -148,17 +175,19 @@ export default function CreateScreen() {
       return;
     }
 
-    if (image) imageCache.set(id, image);
+    if (refs[0]) imageCache.set(id, refs[0]);
     addVideo({
       id,
       prompt: prompt.trim(),
       model,
       length,
-      hasImage: !!image,
+      hasImage: refs.length > 0,
+      refs: refs.length,
+      camera: camera ?? undefined,
       createdAt: Date.now(),
       status: "generating",
     });
-    window.setTimeout(() => router.push(`/generating?id=${id}`), reducedMotion() ? 0 : 140);
+    go(router, `/generating?id=${id}`);
   };
 
   const lenIndex = LENGTHS.indexOf(length);
@@ -185,6 +214,7 @@ export default function CreateScreen() {
       <header className="header">
         <Link href="/" className="brand tap" aria-label="Velune home">
           <span className="foil-v">V</span>elune
+          <span className="beta">Beta</span>
         </Link>
         <Link href="/library" className="icon-btn tap" aria-label="Your videos" onClick={() => haptic()}>
           <GridIcon />
@@ -248,19 +278,24 @@ export default function CreateScreen() {
         )}
 
         <div className={`composer ${focused ? "is-focused" : ""}`}>
-          {image && (
-            <div className="attachment pop">
-              <div className="thumb">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={image} alt="Your start frame" />
-                <button type="button" className="thumb-x tap" aria-label="Remove image" onClick={removeImage}>
-                  <XIcon />
+          {(refs.length > 0 || camera) && (
+            <div className="attach-row pop">
+              {refs.map((src, i) => (
+                <div className="thumb" key={src}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={src} alt={`Reference ${i + 1}`} />
+                  <button type="button" className="thumb-x tap" aria-label={`Remove reference ${i + 1}`} onClick={() => removeRef(i)}>
+                    <XIcon />
+                  </button>
+                </div>
+              ))}
+              {camera && (
+                <button type="button" className="cam-chip tap" onClick={() => setCamera(null)} aria-label={`Remove camera move ${camera}`}>
+                  <CameraIcon size={14} />
+                  {camera}
+                  <XIcon size={8} color="#6E6E73" />
                 </button>
-              </div>
-              <div className="attachment-text">
-                <strong>Start frame</strong>
-                <span>Your photo comes to life</span>
-              </div>
+              )}
             </div>
           )}
 
@@ -286,20 +321,73 @@ export default function CreateScreen() {
           />
 
           <div className="row">
-            <input ref={fileRef} type="file" accept="image/*" hidden onChange={pickImage} />
-            {!real && (
-            <button
-              type="button"
-              className={`round-btn tap ${image ? "is-on" : ""}`}
-              aria-label={image ? "Change image" : "Add image"}
-              onClick={() => {
-                haptic();
-                fileRef.current?.click();
-              }}
-            >
-              <PlusIcon color={image ? "#fff" : "#111"} />
-            </button>
-            )}
+            <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={pickImages} />
+            <div className="add-wrap" ref={addRef}>
+              <button
+                type="button"
+                className={`round-btn tap ${addOpen || refs.length || camera ? "is-on" : ""}`}
+                aria-label="Add references or camera move"
+                aria-expanded={addOpen}
+                onClick={() => {
+                  haptic();
+                  setAddOpen((o) => !o);
+                  setMenuOpen(false);
+                }}
+              >
+                <span className={`plus-rot ${addOpen ? "is-open" : ""}`}>
+                  <PlusIcon color={addOpen || refs.length || camera ? "#fff" : "#111"} />
+                </span>
+              </button>
+              {addOpen && (
+                <div className="menu add-menu" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={`menu-option tap ${real ? "is-soon" : ""}`}
+                    onClick={() => {
+                      haptic();
+                      if (real) {
+                        setToast("Reference images are coming soon");
+                        return;
+                      }
+                      if (refs.length >= MAX_REFS) {
+                        setToast(`Up to ${MAX_REFS} images`);
+                        return;
+                      }
+                      setAddOpen(false);
+                      fileRef.current?.click();
+                    }}
+                  >
+                    <span className="opt-icon"><ImagesIcon /></span>
+                    <span>
+                      <strong>Reference images</strong>
+                      <small>Characters, products, places · up to {MAX_REFS}</small>
+                    </span>
+                    {real ? <em className="soon-tag">Soon</em> : <em className="count-tag">{refs.length}/{MAX_REFS}</em>}
+                  </button>
+                  <div className="menu-label">
+                    <CameraIcon size={15} color="#6E6E73" /> Camera move
+                  </div>
+                  <div className="cam-grid">
+                    {CAMERAS.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        className={`cam-opt tap ${camera === c ? "is-on" : ""}`}
+                        aria-pressed={camera === c}
+                        onClick={() => {
+                          haptic(6);
+                          setCamera((cur) => (cur === c ? null : c));
+                          setAddOpen(false);
+                        }}
+                      >
+                        {c}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
 
             <button
               type="button"
@@ -310,6 +398,7 @@ export default function CreateScreen() {
               onClick={() => {
                 haptic();
                 setMenuOpen((o) => !o);
+                setAddOpen(false);
               }}
             >
               {model}
@@ -373,6 +462,12 @@ export default function CreateScreen() {
       </form>
 
       <p className="powered">Powered by MiniMax H3</p>
+
+      {toast && (
+        <div className="toast" role="status">
+          {toast}
+        </div>
+      )}
     </div>
   );
 }

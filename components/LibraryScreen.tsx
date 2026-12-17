@@ -4,22 +4,64 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import TopBar from "./TopBar";
 import DemoClip from "./DemoClip";
-import { SparkleIcon } from "./Icons";
-import { loadVideos, type Video } from "@/lib/videos";
+import { SparkleIcon, TrashIcon } from "./Icons";
+import { loadVideos, removeVideo, type Video } from "@/lib/videos";
+import { haptic } from "@/lib/feel";
+
+function ago(ts: number) {
+  const m = Math.floor((Date.now() - ts) / 60000);
+  if (m < 1) return "Just now";
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.floor(h / 24);
+  if (d < 7) return `${d}d ago`;
+  return new Date(ts).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
 
 export default function LibraryScreen() {
   const [videos, setVideos] = useState<Video[] | null>(null);
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     setVideos(loadVideos().filter((v) => v.status === "done" || (v.real && v.status === "generating")));
   }, []);
 
+  const remove = (id: string) => {
+    haptic(12);
+    removeVideo(id);
+    setVideos((list) => {
+      const next = (list ?? []).filter((v) => v.id !== id);
+      if (!next.length) setEditing(false);
+      return next;
+    });
+  };
+
+  const hasVideos = Boolean(videos && videos.length);
+
   return (
     <div className="screen">
-      <TopBar title="Your videos" />
+      <TopBar
+        title="Your videos"
+        action={
+          hasVideos ? (
+            <button
+              type="button"
+              className={`text-btn tap ${editing ? "is-on" : ""}`}
+              onClick={() => {
+                haptic();
+                setEditing((e) => !e);
+              }}
+            >
+              {editing ? "Done" : "Edit"}
+            </button>
+          ) : undefined
+        }
+      />
 
       {videos && videos.length === 0 && (
         <div className="empty">
+          <span className="empty-halo" aria-hidden="true" />
           <span className="empty-badge pop">
             <SparkleIcon size={22} />
           </span>
@@ -35,30 +77,61 @@ export default function LibraryScreen() {
         </div>
       )}
 
-      {videos && videos.length > 0 && (
-        <div className="grid">
-          {videos.map((v, i) => {
-            const making = v.status === "generating";
-            return (
-              <Link
-                key={v.id}
-                href={making ? `/generating?id=${v.id}` : `/video?id=${v.id}`}
-                className="tile"
-                style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}
-              >
-                <div className={`tile-img ${making ? "is-making" : ""}`}>
-                  {making ? null : v.url ? (
-                    <video className="tile-video" src={`${v.url}#t=0.5`} muted playsInline preload="metadata" />
+      {hasVideos && (
+        <>
+          <p className="lib-count">
+            {videos!.length} video{videos!.length > 1 ? "s" : ""}
+          </p>
+          <div className={`grid ${editing ? "is-editing" : ""}`}>
+            {videos!.map((v, i) => {
+              const making = v.status === "generating";
+              const tile = (
+                <>
+                  <div className={`tile-img ${making ? "is-making" : ""}`}>
+                    {making ? (
+                      <span className="making-dot" aria-hidden="true" />
+                    ) : v.url ? (
+                      <video
+                        className="tile-video"
+                        src={`${v.url}#t=0.5`}
+                        muted
+                        playsInline
+                        loop
+                        preload="metadata"
+                        onPointerEnter={(e) => e.currentTarget.play().catch(() => {})}
+                        onPointerLeave={(e) => {
+                          e.currentTarget.pause();
+                          e.currentTarget.currentTime = 0.5;
+                        }}
+                      />
+                    ) : (
+                      <DemoClip still />
+                    )}
+                    <span className="tile-badge">{making ? "Making…" : v.length}</span>
+                  </div>
+                  <p>{v.prompt}</p>
+                  <span className="tile-date">{ago(v.createdAt)}</span>
+                </>
+              );
+              return (
+                <div key={v.id} className="tile-wrap" style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}>
+                  {editing ? (
+                    <div className="tile">{tile}</div>
                   ) : (
-                    <DemoClip still />
+                    <Link href={making ? `/generating?id=${v.id}` : `/video?id=${v.id}`} className="tile">
+                      {tile}
+                    </Link>
                   )}
-                  <span className="tile-badge">{making ? "Making…" : v.length}</span>
+                  {editing && (
+                    <button type="button" className="tile-del tap pop" aria-label={`Delete ${v.prompt}`} onClick={() => remove(v.id)}>
+                      <TrashIcon />
+                    </button>
+                  )}
                 </div>
-                <p>{v.prompt}</p>
-              </Link>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        </>
       )}
     </div>
   );

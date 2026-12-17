@@ -171,3 +171,39 @@ export const BellIcon = ({ size = 17, color = "#111", stroke = 1.6 }: P) => (
     <path d="M10 19a2 2 0 0 0 4 0" />
   </svg>
 );
+
+export const PauseIcon = ({ size = 22, color = "#fff" }: P) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden focusable={false}>
+    <rect x="7" y="5.5" width="3.6" height="13" rx="1.2" fill={color} />
+    <rect x="13.4" y="5.5" width="3.6" height="13" rx="1.2" fill={color} />
+  </svg>
+);
+
+export const ImagesIcon = ({ size = 19, color = "#111", stroke = 1.5 }: P) => (
+  <svg {...line(size, color, stroke)}>
+    <rect x="7" y="3.5" width="13.5" height="13.5" rx="3" />
+    <path d="M17 20.5H7a3.5 3.5 0 0 1-3.5-3.5V7" />
+    <circle cx="11.5" cy="8" r="1.3" />
+    <path d="m7.5 15 3.3-3.3a1.4 1.4 0 0 1 2 0L17 16" />
+  </svg>
+);
+
+export const CameraIcon = ({ size = 19, color = "#111", stroke = 1.5 }: P) => (
+  <svg {...line(size, color, stroke)}>
+    <rect x="3" y="6.5" width="12.5" height="11" rx="3" />
+    <path d="m15.5 10.5 4.2-2.4a.8.8 0 0 1 1.3.7v6.4a.8.8 0 0 1-1.3.7l-4.2-2.4" />
+  </svg>
+);
+
+export const TrashIcon = ({ size = 15, color = "#fff", stroke = 1.75 }: P) => (
+  <svg {...line(size, color, stroke)}>
+    <path d="M5 7h14M10 7V5.5A1.5 1.5 0 0 1 11.5 4h1A1.5 1.5 0 0 1 14 5.5V7M7 7l.8 11.2A2 2 0 0 0 9.8 20h4.4a2 2 0 0 0 2-1.8L17 7" />
+  </svg>
+);
+
+export const SoundIcon = ({ size = 17, color = "#fff", stroke = 1.75, muted = false }: P & { muted?: boolean }) => (
+  <svg {...line(size, color, stroke)}>
+    <path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z" />
+    {muted ? <path d="m16 9.5 5 5M21 9.5l-5 5" /> : <path d="M16 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />}
+  </svg>
+);
