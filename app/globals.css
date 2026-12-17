@@ -676,3 +676,55 @@ button:focus-visible, a:focus-visible {
 }
 .menu-option.is-soon { opacity: 0.55; cursor: default; }
 .soon-tag { font-style: normal; font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; padding: 3px 7px; border-radius: 999px; background: var(--chip); color: var(--muted-2); }
+
+/* ---- rich polish: model pill, menu, length slider ---- */
+:root { --spring-pop: cubic-bezier(0.34, 1.45, 0.5, 1); }
+
+.pill { transition: transform 0.12s var(--ease), background 0.15s, box-shadow 0.15s, border-color 0.15s; }
+.pill:active { transform: scale(0.95); }
+.pill.is-open { box-shadow: inset 0 1px 2px rgba(17, 17, 17, 0.08); }
+.chev { transition: transform 0.28s var(--spring-pop); }
+
+.menu {
+  padding: 6px;
+  border-radius: 20px;
+  border: 1px solid rgba(17, 17, 17, 0.06);
+  box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(17, 17, 17, 0.06), 0 12px 24px rgba(17, 17, 17, 0.08), 0 32px 64px rgba(17, 17, 17, 0.12);
+  transform-origin: 30px 100%;
+  animation: menu-pop 0.26s var(--spring-pop) both;
+}
+@keyframes menu-pop { from { opacity: 0; transform: translateY(8px) scale(0.9); } to { opacity: 1; transform: none; } }
+.menu > * { animation: rise 0.22s var(--ease) both; }
+.menu > *:nth-child(2) { animation-delay: 40ms; }
+.menu-option {
+  position: relative;
+  background: transparent;
+  transition: background 0.12s, transform 0.1s var(--ease);
+}
+.menu-option[aria-selected="true"] { background: #f6f5f2; }
+.menu-option[aria-selected="true"]::before {
+  content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 3px;
+  background: linear-gradient(180deg, #ff7ac8, #ffc36b, #6be3c4, #6bb8ff, #a58bff);
+}
+button.menu-option:active { transform: scale(0.97); background: #efede8; }
+.menu-option svg { width: 20px; height: 20px; padding: 4px; border-radius: 999px; background: #111; color: #fff; stroke: #fff; animation: pop 0.25s var(--spring-pop) both; }
+.menu-option.is-soon { opacity: 1; }
+.menu-option.is-soon strong, .menu-option.is-soon small { opacity: 0.5; }
+.soon-tag {
+  background: linear-gradient(115deg, #ffe0f1, #fff1d1, #dcf7ec, #dbeeff, #ece4ff);
+  background-size: 200% 200%;
+  animation: ascii-holo 5s linear infinite;
+  color: #5f5b70;
+}
+
+.segment { touch-action: none; user-select: none; -webkit-user-select: none; }
+.segment-thumb {
+  background: linear-gradient(180deg, #fff, #fbfaf8);
+  box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(17, 17, 17, 0.12), 0 4px 12px rgba(17, 17, 17, 0.08);
+  transition: transform 0.34s var(--spring-pop);
+}
+.segment.is-dragging .segment-thumb { transition: transform 0.12s var(--ease); box-shadow: inset 0 1px 0 #fff, 0 2px 4px rgba(17, 17, 17, 0.14), 0 8px 18px rgba(17, 17, 17, 0.12); }
+.segment button { transition: color 0.18s, transform 0.12s var(--ease); }
+.segment button:active { transform: scale(0.9); }
+.segment button[aria-pressed="true"] { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .menu, .menu > *, .segment-thumb, .chev { animation: none !important; transition: none !important; } }

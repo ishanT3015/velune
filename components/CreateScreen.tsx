@@ -53,6 +53,7 @@ export default function CreateScreen() {
   const [length, setLength] = useState<Length>("10s");
   const [model] = useState<string>(MODELS[0].name);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [image, setImage] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -317,7 +318,27 @@ export default function CreateScreen() {
               </span>
             </button>
 
-            <div className="segment" role="group" aria-label="Video length">
+            <div
+              className={`segment ${dragging ? "is-dragging" : ""}`}
+              role="group"
+              aria-label="Video length"
+              onPointerDown={(e) => {
+                if (e.pointerType === "mouse") return;
+                setDragging(true);
+                e.currentTarget.setPointerCapture(e.pointerId);
+              }}
+              onPointerMove={(e) => {
+                if (!dragging) return;
+                const r = e.currentTarget.getBoundingClientRect();
+                const i = Math.max(0, Math.min(LENGTHS.length - 1, Math.floor(((e.clientX - r.left) / r.width) * LENGTHS.length)));
+                if (LENGTHS[i] !== length) {
+                  haptic(5);
+                  setLength(LENGTHS[i]);
+                }
+              }}
+              onPointerUp={() => setDragging(false)}
+              onPointerCancel={() => setDragging(false)}
+            >
               <span className="segment-thumb" style={{ transform: `translateX(${lenIndex * 100}%)` }} aria-hidden="true" />
               {LENGTHS.map((l) => (
                 <button
