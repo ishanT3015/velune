@@ -64,7 +64,7 @@ export default function GeneratingScreen() {
             /* some phones only allow notifications from an installed app */
           }
         }
-        window.setTimeout(() => router.replace(`/video?id=${id}`), 650);
+        window.setTimeout(() => router.replace(`/video?id=${id}`), 260);
       }
     }, 100);
     return () => window.clearInterval(timer);
@@ -132,7 +132,7 @@ export default function GeneratingScreen() {
           </span>
         </div>
 
-        <div className="steps rise" style={{ animationDelay: "200ms" }} aria-live="polite">
+        <div className="steps rise" style={{ animationDelay: "60ms" }} aria-live="polite">
           {STEPS.map((s, i) => {
             const prev = i === 0 ? 0 : STEPS[i - 1].until;
             const state = pct >= s.until ? "is-done" : pct >= prev ? "is-active" : "";
@@ -149,7 +149,7 @@ export default function GeneratingScreen() {
       </section>
 
       {video && (
-        <div className="card rise" style={{ animationDelay: "300ms" }}>
+        <div className="card rise" style={{ animationDelay: "90ms" }}>
           <p>{video.prompt}</p>
           <p className="meta">
             {video.length} · 9:16 · {video.model}
@@ -158,7 +158,7 @@ export default function GeneratingScreen() {
         </div>
       )}
 
-      <div className="actions-col rise" style={{ animationDelay: "380ms" }}>
+      <div className="actions-col rise" style={{ animationDelay: "120ms" }}>
         <button type="button" className="wide-btn tap" onClick={askNotify} disabled={notify}>
           {notify ? <CheckIcon size={16} color="#5F5F64" /> : <BellIcon />}
           {notify ? "We'll let you know" : "Notify me when it's ready"}

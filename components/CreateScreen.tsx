@@ -120,7 +120,7 @@ export default function CreateScreen() {
       createdAt: Date.now(),
       status: "generating",
     });
-    window.setTimeout(() => router.push(`/generating?id=${id}`), reducedMotion() ? 0 : 420);
+    window.setTimeout(() => router.push(`/generating?id=${id}`), reducedMotion() ? 0 : 140);
   };
 
   const lenIndex = LENGTHS.indexOf(length);
@@ -151,25 +151,25 @@ export default function CreateScreen() {
       </header>
 
       <section className="hero">
-        <p className="eyebrow rise" style={{ animationDelay: "60ms" }}>
+        <p className="eyebrow rise" style={{ animationDelay: "0ms" }}>
           Text to video
         </p>
         <h1 className="display">
-          <span className="rise" style={{ animationDelay: "120ms" }}>
+          <span className="rise" style={{ animationDelay: "30ms" }}>
             What do you
           </span>
-          <span className="rise" style={{ animationDelay: "200ms" }}>
+          <span className="rise" style={{ animationDelay: "60ms" }}>
             want to see?
           </span>
         </h1>
-        <p className="sub rise" style={{ animationDelay: "300ms" }}>
+        <p className="sub rise" style={{ animationDelay: "90ms" }}>
           Type an idea. Get a video with sound.
         </p>
       </section>
 
       <form
         className="composer-wrap rise"
-        style={{ animationDelay: "380ms" }}
+        style={{ animationDelay: "120ms" }}
         onSubmit={(e) => {
           e.preventDefault();
           generate();

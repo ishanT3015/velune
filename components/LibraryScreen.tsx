@@ -38,7 +38,7 @@ export default function LibraryScreen() {
       {videos && videos.length > 0 && (
         <div className="grid">
           {videos.map((v, i) => (
-            <Link key={v.id} href={`/video?id=${v.id}`} className="tile" style={{ animationDelay: `${Math.min(i, 8) * 60}ms` }}>
+            <Link key={v.id} href={`/video?id=${v.id}`} className="tile" style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}>
               <div className="tile-img">
                 <DemoClip still />
                 <span className="tile-badge">{v.length}</span>

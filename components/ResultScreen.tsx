@@ -75,12 +75,12 @@ export default function ResultScreen() {
         </div>
       </div>
 
-      <p className="caption rise" style={{ animationDelay: "250ms" }}>
+      <p className="caption rise" style={{ animationDelay: "60ms" }}>
         {prompt}
       </p>
-      <p className="demo-note rise" style={{ animationDelay: "320ms" }}>Demo mode · this is a sample video</p>
+      <p className="demo-note rise" style={{ animationDelay: "90ms" }}>Demo mode · this is a sample video</p>
 
-      <div className="result-actions rise" style={{ animationDelay: "400ms" }}>
+      <div className="result-actions rise" style={{ animationDelay: "120ms" }}>
         <button type="button" className="action" onClick={() => {
             haptic();
             setToast("Saving turns on with real videos");
