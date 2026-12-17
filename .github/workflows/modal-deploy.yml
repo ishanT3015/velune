@@ -1,6 +1,6 @@
 name: Deploy video backend (Modal)
 
-# Run it by hand from the repo's Actions tab.
+# Runs when modal/ changes, or by hand from the repo's Actions tab.
 # Needs repo secrets MODAL_TOKEN_ID and MODAL_TOKEN_SECRET (Modal → Settings → API tokens).
 # Optional secret HF_TOKEN if Hugging Face asks for the MiniMax H3 license approval.
 on:
@@ -10,6 +10,9 @@ on:
         description: "Download the FastH3 weights into the Modal Volume (first run only, ~30–60 min)"
         type: boolean
         default: true
+  push:
+    branches: [main]
+    paths: ["modal/**"]
 
 jobs:
   deploy:

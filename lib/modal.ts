@@ -1,10 +1,10 @@
 // Server-only helpers for the Modal video backend (modal/velune_h3.py).
 // Without these env vars the site stays in demo mode.
 //   MODAL_API_URL  e.g. https://<workspace>--velune-h3-api.modal.run
-//   MODAL_KEY / MODAL_SECRET  a Modal proxy auth token (Modal → Settings → Proxy auth tokens)
+//   VELUNE_API_KEY  shared key; the backend only stores its SHA-256
 
 export function realMode() {
-  return Boolean(process.env.MODAL_API_URL && process.env.MODAL_KEY && process.env.MODAL_SECRET);
+  return Boolean(process.env.MODAL_API_URL && process.env.VELUNE_API_KEY);
 }
 
 export async function modalFetch(path: string, init: RequestInit = {}) {
@@ -14,8 +14,7 @@ export async function modalFetch(path: string, init: RequestInit = {}) {
     cache: "no-store",
     headers: {
       "Content-Type": "application/json",
-      "Modal-Key": process.env.MODAL_KEY ?? "",
-      "Modal-Secret": process.env.MODAL_SECRET ?? "",
+      "X-Velune-Key": process.env.VELUNE_API_KEY ?? "",
       ...(init.headers ?? {}),
     },
     signal: AbortSignal.timeout(20000),

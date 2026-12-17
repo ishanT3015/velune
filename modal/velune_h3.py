@@ -3,7 +3,7 @@
 Deploy:   modal deploy modal/velune_h3.py
 Weights:  modal run modal/velune_h3.py::download      (one time, ~150 GB into the Volume)
 
-Web API (served by the `api` function, protected with Modal proxy auth):
+Web API (served by the `api` function; callers send the X-Velune-Key header):
   POST /generate {"prompt": str, "seconds": 5|10|15}  -> {"id": str}
   GET  /status/{id}                                   -> {"status": "queued"|"running"|"done"|"failed", ...}
 The finished mp4 is served by the public `video` function at an unguessable id.
@@ -22,6 +22,9 @@ import modal
 APP_NAME = "velune-h3"
 MODEL_REPO = "FastVideo/FastVideo-FastH3-4-step-Preview-v1-VSA-DataFree"
 FASTVIDEO_COMMIT = "4c41c999980f4597d768342d5be3dd7dcd5d25b9"
+
+# SHA-256 of the site's API key. The key itself lives only in Vercel (VELUNE_API_KEY).
+API_KEY_SHA256 = "fb2360237abb6d39c51cf45a9fa808383300feb5ad8942bd1ffa9386db114558"
 
 MODEL_DIR = "/vol/models/fasth3"
 OUT_DIR = "/vol/out"
@@ -187,12 +190,20 @@ def video(id: str):
 
 
 @app.function(image=web_image)
-@modal.asgi_app(requires_proxy_auth=True)
+@modal.asgi_app()
 def api():
-    from fastapi import FastAPI, HTTPException
+    import hashlib
+    import hmac
+
+    from fastapi import Depends, FastAPI, Header, HTTPException
     from pydantic import BaseModel, Field
 
-    web = FastAPI(title="Velune H3")
+    def check_key(x_velune_key: str = Header(default="")):
+        digest = hashlib.sha256(x_velune_key.encode()).hexdigest()
+        if not hmac.compare_digest(digest, API_KEY_SHA256):
+            raise HTTPException(status_code=401, detail="Unauthorized")
+
+    web = FastAPI(title="Velune H3", dependencies=[Depends(check_key)], docs_url=None, redoc_url=None, openapi_url=None)
 
     class GenerateBody(BaseModel):
         prompt: str = Field(min_length=1, max_length=1200)
