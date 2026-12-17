@@ -61,6 +61,8 @@ export default function CreateScreen() {
   const [camera, setCamera] = useState<string | null>(null);
   const [aspect, setAspect] = useState<Aspect>("9:16");
   const [quality, setQuality] = useState<Quality>("hd");
+  const [setOpen, setSetOpen] = useState(false);
+  const setRef = useRef<HTMLDivElement>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const addRef = useRef<HTMLDivElement>(null);
@@ -90,6 +92,15 @@ export default function CreateScreen() {
     a.style.height = "auto";
     a.style.height = `${Math.min(Math.max(a.scrollHeight, 76), 180)}px`;
   }, [prompt]);
+
+  useEffect(() => {
+    if (!setOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (setRef.current && !setRef.current.contains(e.target as Node)) setSetOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [setOpen]);
 
   useEffect(() => {
     if (!addOpen) return;
@@ -276,19 +287,68 @@ export default function CreateScreen() {
         )}
 
         <div className={`composer ${focused ? "is-focused" : ""}`}>
-          <button
-            type="button"
-            className="setting-chip tap"
-            onClick={() => {
-              haptic();
-              setAddOpen(true);
-              setMenuOpen(false);
-            }}
-            aria-label={`Format ${aspect}, quality ${quality === "hd" ? "HD" : "Fast"}. Change`}
-          >
-            <span className={`shape-ico ${aspect === "16:9" ? "is-wide" : ""}`} aria-hidden="true" />
-            {aspect} · {quality === "hd" ? "HD" : "Fast"}
-          </button>
+          <div className="setting-wrap" ref={setRef}>
+            <button
+              type="button"
+              className={`setting-chip tap ${setOpen ? "is-open" : ""}`}
+              aria-expanded={setOpen}
+              onClick={() => {
+                haptic();
+                setSetOpen((o) => !o);
+                setAddOpen(false);
+                setMenuOpen(false);
+              }}
+            >
+              <span className={`shape-ico ${aspect === "16:9" ? "is-wide" : ""}`} aria-hidden="true" />
+              {aspect} · {quality === "hd" ? "HD" : "Fast"}
+              <span className="chev" aria-hidden="true">
+                <ChevronIcon />
+              </span>
+            </button>
+            {setOpen && (
+              <div className="menu set-menu" role="menu">
+                  <div className="menu-label">Format</div>
+                  <div className="cam-grid">
+                    {(["9:16", "16:9"] as Aspect[]).map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        className={`cam-opt opt-2 tap ${aspect === f ? "is-on" : ""}`}
+                        aria-pressed={aspect === f}
+                        onClick={() => {
+                          if (f !== aspect) haptic(6);
+                          setAspect(f);
+                        }}
+                      >
+                        <span>
+                          <span className={`shape-ico ${f === "16:9" ? "is-wide" : ""}`} aria-hidden="true" />
+                          {f}
+                        </span>
+                        <small>{f === "9:16" ? "Reels, Shorts" : "YouTube, desktop"}</small>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="menu-label">Quality</div>
+                  <div className="cam-grid">
+                    {(["hd", "fast"] as Quality[]).map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        className={`cam-opt opt-2 tap ${quality === q ? "is-on" : ""}`}
+                        aria-pressed={quality === q}
+                        onClick={() => {
+                          if (q !== quality) haptic(6);
+                          setQuality(q);
+                        }}
+                      >
+                        <span>{q === "hd" ? "HD" : "Fast"}</span>
+                        <small>{q === "hd" ? "768p · sharpest" : "540p · cheaper"}</small>
+                      </button>
+                    ))}
+                  </div>
+              </div>
+            )}
+          </div>
           {(refs.length > 0 || camera) && (
             <div className="attach-row pop">
               {refs.map((src, i) => (
@@ -343,6 +403,7 @@ export default function CreateScreen() {
                   haptic();
                   setAddOpen((o) => !o);
                   setMenuOpen(false);
+                  setSetOpen(false);
                 }}
               >
                 <span className={`plus-rot ${addOpen ? "is-open" : ""}`}>
@@ -351,45 +412,6 @@ export default function CreateScreen() {
               </button>
               {addOpen && (
                 <div className="menu add-menu" role="menu">
-                  <div className="menu-label">Format</div>
-                  <div className="cam-grid">
-                    {(["9:16", "16:9"] as Aspect[]).map((f) => (
-                      <button
-                        key={f}
-                        type="button"
-                        className={`cam-opt opt-2 tap ${aspect === f ? "is-on" : ""}`}
-                        aria-pressed={aspect === f}
-                        onClick={() => {
-                          if (f !== aspect) haptic(6);
-                          setAspect(f);
-                        }}
-                      >
-                        <span>
-                          <span className={`shape-ico ${f === "16:9" ? "is-wide" : ""}`} aria-hidden="true" />
-                          {f}
-                        </span>
-                        <small>{f === "9:16" ? "Reels, Shorts" : "YouTube, desktop"}</small>
-                      </button>
-                    ))}
-                  </div>
-                  <div className="menu-label">Quality</div>
-                  <div className="cam-grid">
-                    {(["hd", "fast"] as Quality[]).map((q) => (
-                      <button
-                        key={q}
-                        type="button"
-                        className={`cam-opt opt-2 tap ${quality === q ? "is-on" : ""}`}
-                        aria-pressed={quality === q}
-                        onClick={() => {
-                          if (q !== quality) haptic(6);
-                          setQuality(q);
-                        }}
-                      >
-                        <span>{q === "hd" ? "HD" : "Fast"}</span>
-                        <small>{q === "hd" ? "768p · sharpest" : "540p · ~30% cheaper"}</small>
-                      </button>
-                    ))}
-                  </div>
                   <button
                     type="button"
                     role="menuitem"
@@ -449,6 +471,7 @@ export default function CreateScreen() {
                 haptic();
                 setMenuOpen((o) => !o);
                 setAddOpen(false);
+                setSetOpen(false);
               }}
             >
               {model}
