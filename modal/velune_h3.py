@@ -143,7 +143,7 @@ def convert_text_encoder() -> str:
     image=gpu_image,
     gpu="B200",
     cpu=8,
-    memory=131072,  # FP8 text encoder (~36 GB) waits in RAM between requests
+    memory=65536,  # model lives on the GPU; RAM only holds the process
     volumes={"/vol": volume},
     secrets=[hf_secret],
     timeout=20 * 60,
@@ -195,7 +195,8 @@ class FastH3:
                 engine=EngineConfig(
                     num_gpus=1,
                     parallelism=ParallelismConfig(tp_size=1, sp_size=1),
-                    offload=OffloadConfig(dit=False, dit_layerwise=False, text_encoder=True, vae=False),
+                    # everything stays on the GPU, so a snapshot restore needs no 36 GB copy before each video
+                    offload=OffloadConfig(dit=False, dit_layerwise=False, text_encoder=False, vae=False, lazy_module_load=False),
                     compile=CompileConfig(enabled=False),
                 ),
             ))
