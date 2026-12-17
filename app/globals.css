@@ -903,3 +903,12 @@ html[data-nav="back"] .tile-wrap,
 html[data-nav="back"] .aura,
 html[data-nav="back"] .player { animation: none !important; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.16s; }
+.ascii-box .ascii, .ascii-dust { position: absolute; inset: 0; }
+.ascii-dust {
+  margin: 0;
+  font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  font-weight: 500; white-space: pre; user-select: none;
+  color: #cfccc4;
+}
+.ascii-box .ascii { animation: ascii-holo 8s ease-in-out infinite, ascii-breathe 3.2s ease-in-out infinite; }
+@keyframes ascii-breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.86; } }
