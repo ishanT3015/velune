@@ -361,7 +361,7 @@ button:focus-visible, a:focus-visible {
 
 .menu {
   position: absolute;
-  left: 0; bottom: calc(100% + 8px);
+  left: 0; top: calc(100% + 8px);
   width: 260px; padding: 6px;
   border-radius: 18px;
   background: rgba(255, 255, 255, 0.92);
@@ -369,10 +369,10 @@ button:focus-visible, a:focus-visible {
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--line-soft);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.12);
-  transform-origin: 20% 100%;
+  transform-origin: 20% 0%;
   animation: menu-in 0.14s var(--ease) both;
 }
-@keyframes menu-in { from { opacity: 0; transform: translateY(4px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
 .menu-option {
   display: flex; align-items: center; gap: 12px;
   width: 100%; padding: 12px;
@@ -673,3 +673,5 @@ button:focus-visible, a:focus-visible {
   padding-bottom: calc(14px + env(safe-area-inset-bottom));
   font-size: 11px; color: var(--muted); text-align: center; letter-spacing: 0.01em;
 }
+.menu-option.is-soon { opacity: 0.55; cursor: default; }
+.soon-tag { font-style: normal; font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; padding: 3px 7px; border-radius: 999px; background: var(--chip); color: var(--muted-2); }

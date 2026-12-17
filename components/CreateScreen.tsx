@@ -82,6 +82,8 @@ export default function CreateScreen() {
 
   useEffect(() => {
     if (!menuOpen) return;
+    // the composer sits low on the screen, so bring the menu below it into view
+    window.requestAnimationFrame(() => menuRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
     const onDown = (e: PointerEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
     };
@@ -236,7 +238,13 @@ export default function CreateScreen() {
                 <CheckIcon />
               </button>
             ))}
-            <p className="menu-note">More models soon</p>
+            <div className="menu-option is-soon" aria-disabled="true">
+              <span>
+                <strong>Seedance 2.5</strong>
+                <small>Coming soon</small>
+              </span>
+              <em className="soon-tag">Soon</em>
+            </div>
           </div>
         )}
 
