@@ -41,13 +41,14 @@ function friendlyError(raw?: string) {
 export default function GeneratingScreen() {
   const router = useRouter();
   const id = useSearchParams().get("id");
-  const [video, setVideo] = useState<Video | undefined>();
+  // These screens only render in the browser (useSearchParams inside Suspense), so localStorage is safe here.
+  const [video, setVideo] = useState<Video | undefined>(() => (id ? getVideo(id) : undefined));
   const [progress, setProgress] = useState(0);
   const [phase, setPhase] = useState<Phase>("queued");
   const [secsLeft, setSecsLeft] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [promptOpen, setPromptOpen] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(true);
 
   const finish = (videoId: string, url?: string) => {
     markDone(videoId, url);

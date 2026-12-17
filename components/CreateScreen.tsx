@@ -78,7 +78,11 @@ export default function CreateScreen() {
 
   useEffect(() => {
     isRealMode().then(setReal);
-  }, []);
+    // load the next screens ahead of time so tapping generate feels instant
+    router.prefetch("/generating");
+    router.prefetch("/video");
+    router.prefetch("/library");
+  }, [router]);
 
   useEffect(() => {
     const p = params.get("prompt");

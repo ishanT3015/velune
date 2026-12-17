@@ -20,8 +20,8 @@ const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).p
 
 export default function ResultScreen() {
   const id = useSearchParams().get("id");
-  const [video, setVideo] = useState<Video | undefined>();
-  const [loaded, setLoaded] = useState(false);
+  const [video, setVideo] = useState<Video | undefined>(() => (id ? getVideo(id) : undefined));
+  const [loaded, setLoaded] = useState(true);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(DEMO_DURATION);
