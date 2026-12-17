@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUpIcon, CheckIcon, ChevronIcon, GridIcon, MoonMark, PhotoPlusIcon, XIcon } from "./Icons";
+import { ArrowUpIcon, CheckIcon, ChevronIcon, GridIcon, MoonMark, PlusIcon, XIcon } from "./Icons";
 import { addVideo, imageCache, MODELS, newId, type Length } from "@/lib/videos";
 import { haptic, IDEAS, reducedMotion } from "@/lib/feel";
 
@@ -249,12 +249,7 @@ export default function CreateScreen() {
                 fileRef.current?.click();
               }}
             >
-              {image ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={image} alt="" className="round-btn-img" />
-              ) : (
-                <PhotoPlusIcon />
-              )}
+              <PlusIcon color={image ? "#fff" : "#111"} />
             </button>
 
             <button

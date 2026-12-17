@@ -46,6 +46,12 @@ export const PhotoPlusIcon = ({ size = 19, color = "#111", stroke = 1.5 }: P) =>
   </svg>
 );
 
+export const PlusIcon = ({ size = 19, color = "#111", stroke = 1.75 }: P) => (
+  <svg {...line(size, color, stroke)}>
+    <path d="M12 5.5v13M5.5 12h13" />
+  </svg>
+);
+
 export const ChevronIcon = ({ size = 13, color = "#6E6E73", stroke = 1.75 }: P) => (
   <svg {...line(size, color, stroke)}>
     <path d="m6.5 9.5 5.5 5.5 5.5-5.5" />
