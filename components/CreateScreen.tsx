@@ -307,45 +307,49 @@ export default function CreateScreen() {
             </button>
             {setOpen && (
               <div className="menu set-menu" role="menu">
-                  <div className="menu-label">Format</div>
-                  <div className="cam-grid">
-                    {(["9:16", "16:9"] as Aspect[]).map((f) => (
-                      <button
-                        key={f}
-                        type="button"
-                        className={`cam-opt opt-2 tap ${aspect === f ? "is-on" : ""}`}
-                        aria-pressed={aspect === f}
-                        onClick={() => {
-                          if (f !== aspect) haptic(6);
-                          setAspect(f);
-                        }}
-                      >
-                        <span>
+                  <div className="set-row">
+                    <span className="set-label">Format</span>
+                    <div className="seg2" role="group" aria-label="Format">
+                      <span className="seg2-thumb" style={{ transform: `translateX(${aspect === "16:9" ? 100 : 0}%)` }} aria-hidden="true" />
+                      {(["9:16", "16:9"] as Aspect[]).map((f) => (
+                        <button
+                          key={f}
+                          type="button"
+                          aria-pressed={aspect === f}
+                          onClick={() => {
+                            if (f !== aspect) haptic(6);
+                            setAspect(f);
+                          }}
+                        >
                           <span className={`shape-ico ${f === "16:9" ? "is-wide" : ""}`} aria-hidden="true" />
                           {f}
-                        </span>
-                        <small>{f === "9:16" ? "Reels, Shorts" : "YouTube, desktop"}</small>
-                      </button>
-                    ))}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <div className="menu-label">Quality</div>
-                  <div className="cam-grid">
-                    {(["hd", "fast"] as Quality[]).map((q) => (
-                      <button
-                        key={q}
-                        type="button"
-                        className={`cam-opt opt-2 tap ${quality === q ? "is-on" : ""}`}
-                        aria-pressed={quality === q}
-                        onClick={() => {
-                          if (q !== quality) haptic(6);
-                          setQuality(q);
-                        }}
-                      >
-                        <span>{q === "hd" ? "HD" : "Fast"}</span>
-                        <small>{q === "hd" ? "768p · sharpest" : "540p · cheaper"}</small>
-                      </button>
-                    ))}
+                  <div className="set-row">
+                    <span className="set-label">Quality</span>
+                    <div className="seg2" role="group" aria-label="Quality">
+                      <span className="seg2-thumb" style={{ transform: `translateX(${quality === "fast" ? 100 : 0}%)` }} aria-hidden="true" />
+                      {(["hd", "fast"] as Quality[]).map((q) => (
+                        <button
+                          key={q}
+                          type="button"
+                          aria-pressed={quality === q}
+                          onClick={() => {
+                            if (q !== quality) haptic(6);
+                            setQuality(q);
+                          }}
+                        >
+                          {q === "hd" ? "HD" : "Fast"}
+                        </button>
+                      ))}
+                    </div>
                   </div>
+                  <p className="set-note">
+                    {aspect === "9:16" ? "Vertical for Reels and Shorts" : "Wide for YouTube and desktop"} ·{" "}
+                    {quality === "hd" ? "768p, sharpest" : "540p, cheaper"}
+                  </p>
               </div>
             )}
           </div>

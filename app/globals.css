@@ -951,3 +951,25 @@ html[data-nav="back"] .player { animation: none !important; }
 .setting-chip.is-open .chev { transform: rotate(180deg); }
 .set-menu { left: 0; bottom: calc(100% + 6px); top: auto; width: 270px; transform-origin: 20px 100%; animation: menu-pop 0.26s var(--spring-pop) both; }
 @keyframes menu-drop { from { opacity: 0; transform: translateY(-6px) scale(0.94); } to { opacity: 1; transform: none; } }
+.set-menu { width: 280px; padding: 10px; }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 4px; }
+.set-label { font-size: 13px; font-weight: 500; color: var(--ink); }
+.seg2 {
+  position: relative; display: grid; grid-template-columns: repeat(2, 76px);
+  padding: 3px; border-radius: 999px; background: var(--chip);
+  box-shadow: inset 0 1px 2px rgba(17, 17, 17, 0.05);
+}
+.seg2-thumb {
+  position: absolute; top: 3px; left: 3px; width: 76px; height: 32px; border-radius: 999px;
+  background: linear-gradient(180deg, #fff, #fbfaf8);
+  box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(17, 17, 17, 0.12), 0 4px 12px rgba(17, 17, 17, 0.08);
+  transition: transform 0.34s var(--spring-pop);
+}
+.seg2 button {
+  position: relative; height: 32px; padding: 0; border: none; background: transparent; border-radius: 999px;
+  display: flex; align-items: center; justify-content: center; gap: 2px;
+  font-size: 13px; font-weight: 500; color: var(--muted-2); transition: color 0.18s, transform 0.12s var(--ease);
+}
+.seg2 button[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
+.seg2 button:active { transform: scale(0.92); }
+.set-note { margin: 4px 4px 2px; font-size: 11.5px; color: var(--muted); }
