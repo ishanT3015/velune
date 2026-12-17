@@ -54,6 +54,9 @@ gpu_image = (
         "HF_HUB_ENABLE_HF_TRANSFER": "1",
         "TORCHINDUCTOR_CACHE_DIR": "/vol/cache/inductor",
         "TRITON_CACHE_DIR": "/vol/cache/triton",
+        # FP8 GEMM kernels FlashInfer fetches from NVIDIA: keep them in the Volume so they download once, not per video
+        "FLASHINFER_WORKSPACE_BASE": "/vol/cache/flashinfer",
+        "FLASHINFER_CUBIN_DIR": "/vol/cache/flashinfer/cubins",
         # Same backend switches as FastVideo's basic_fasth3_simplified.py.
         "FASTVIDEO_FA4": "1",
         "FASTVIDEO_MINIMAX_H3_FUSIONS": "all",
@@ -107,6 +110,17 @@ def _make_streamable(path: str) -> None:
             pass
 
 
+@app.function(image=web_image, volumes={"/vol": volume}, cpu=4, memory=4096, timeout=300)
+def finish_video(job_id: str) -> None:
+    """CPU-only: make the mp4 stream smoothly, then mark the job done."""
+    volume.reload()
+    path = f"{OUT_DIR}/{job_id}.mp4"
+    if os.path.exists(path):
+        _make_streamable(path)
+        volume.commit()
+    jobs[job_id] = {**jobs.get(job_id, {}), "status": "done", "finished": time.time()}
+
+
 @app.function(image=gpu_image, volumes={"/vol": volume}, cpu=8, memory=98304, timeout=2 * 3600)
 def convert_text_encoder() -> str:
     """One time, on CPU: write the FP8 text encoder next to the weights (cheap, no GPU)."""
@@ -144,6 +158,8 @@ def convert_text_encoder() -> str:
 class FastH3:
     @modal.enter(snap=True)
     def load(self) -> None:
+        t0 = time.time()
+        print("[velune] loading model (this run builds the snapshot)", flush=True)
         _clean_hf_token()
         from fastvideo import VideoGenerator
         from fastvideo.api import (
@@ -183,6 +199,11 @@ class FastH3:
                     compile=CompileConfig(enabled=False),
                 ),
             ))
+        print(f"[velune] model loaded in {time.time() - t0:.1f}s", flush=True)
+
+    @modal.enter(snap=False)
+    def restored(self) -> None:
+        print("[velune] container ready (restored from snapshot if no 'loading model' line just above)", flush=True)
 
     @modal.method()
     def generate(self, job_id: str, prompt: str, seconds: int) -> str:
@@ -210,9 +231,10 @@ class FastH3:
         produced = getattr(result, "video_path", None) or out_path
         if produced != out_path and os.path.exists(produced):
             os.replace(produced, out_path)
-        _make_streamable(out_path)
         volume.commit()
-        jobs[job_id] = {**jobs.get(job_id, {}), "status": "done", "finished": time.time()}
+        # re-encoding for smooth streaming runs on a cheap CPU container, not on the B200
+        finish_video.spawn(job_id)
+        jobs[job_id] = {**jobs.get(job_id, {}), "status": "encoding"}
         return out_path
 
     @modal.method()
@@ -297,14 +319,20 @@ def api():
         if not job:
             raise HTTPException(status_code=404, detail="Unknown video")
         state = job.get("status", "queued")
-        if state != "done" and job.get("call_id"):
+        if state in ("queued", "running") and job.get("call_id"):
             try:
                 modal.FunctionCall.from_id(job["call_id"]).get(timeout=0)
-                state = "done"
+                state = "encoding"  # GPU part finished; the CPU step marks it done
             except TimeoutError:
                 pass
             except Exception as exc:  # the GPU job raised
                 return {"status": "failed", "error": str(exc)[:300]}
+        if state == "encoding":
+            if job.get("finished_gpu_wait", 0) == 0:
+                jobs[job_id] = {**job, "finished_gpu_wait": time.time()}
+            elif time.time() - job["finished_gpu_wait"] > 240:
+                state = "done"  # encoder never reported back: serve the original file
+            state = "done" if state == "done" else "running"
         out = {"status": state, "seconds": job.get("seconds", 10), "now": time.time()}
         if job.get("started"):
             out["started"] = job["started"]
