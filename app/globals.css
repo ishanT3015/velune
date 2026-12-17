@@ -163,7 +163,16 @@ button:focus-visible, a:focus-visible {
   filter: blur(44px) saturate(1.15);
   opacity: 0.8;
 }
-.blob { position: absolute; border-radius: 50%; mix-blend-mode: multiply; }
+.blob { display: none; }
+/* holo foil swirl: one slowly spinning conic gradient */
+.aura-blobs::before {
+  content: "";
+  position: absolute; inset: 10px 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, #ffb3d9, #ffe3a3, #b8f5d0, #a8d8ff, #cbb8ff, #ffb3d9);
+  animation: swirl 18s linear infinite;
+}
+@keyframes swirl { to { transform: rotate(360deg); } }
 .b1 { width: 200px; height: 200px; left: 20px; top: 40px; background: #b9acff; animation: drift-a 16s ease-in-out infinite alternate; }
 .b2 { width: 190px; height: 190px; right: 10px; top: 20px; background: #9fe0ff; animation: drift-b 19s ease-in-out infinite alternate; }
 .b3 { width: 210px; height: 180px; left: 110px; top: 150px; background: #b4f3da; animation: drift-c 14s ease-in-out infinite alternate; }
