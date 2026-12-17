@@ -1,0 +1,25 @@
+name: Backend logs (Modal)
+
+# Read-only: prints running containers and recent backend logs. Changes nothing.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/modal-logs.yml", ".github/logs-trigger"]
+
+jobs:
+  logs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -q modal
+      - name: Containers
+        run: modal container list || true
+      - name: Recent logs
+        run: timeout 75 modal app logs velune-h3 --timestamps 2>&1 | tail -200 || true
