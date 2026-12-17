@@ -110,7 +110,7 @@ def convert_text_encoder() -> str:
     secrets=[hf_secret],
     timeout=20 * 60,
     startup_timeout=20 * 60,  # first load reads ~150 GB of weights from the Volume
-    scaledown_window=60,  # stay warm 1 min after the last video, then scale to zero
+    scaledown_window=2,  # shut the GPU off right after each video (Modal minimum is 2s)
     max_containers=1,  # one GPU at a time keeps the bill predictable
     # Snapshot the container (GPU memory included) right after the model loads,
     # so later cold starts restore in seconds instead of reloading ~100 GB.
