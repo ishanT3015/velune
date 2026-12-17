@@ -109,7 +109,11 @@ class FastH3:
             PipelineSelection,
         )
 
-        model_path = MODEL_DIR if os.path.exists(os.path.join(MODEL_DIR, "model_index.json")) else MODEL_REPO
+        # Always load the copy already in the Volume. Never download on the GPU: it bills B200 time.
+        if not (os.path.isdir(MODEL_DIR) and os.listdir(MODEL_DIR)):
+            raise RuntimeError(f"Weights missing in {MODEL_DIR}; run the download function first")
+        os.environ["HF_HUB_OFFLINE"] = "1"
+        model_path = MODEL_DIR
         self.generator = VideoGenerator.from_config(
             GeneratorConfig(
                 model_path=model_path,
