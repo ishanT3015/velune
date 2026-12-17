@@ -22,4 +22,4 @@ jobs:
       - name: Containers
         run: modal container list || true
       - name: Recent logs
-        run: timeout 75 modal app logs velune-h3 --timestamps 2>&1 | tail -200 || true
+        run: timeout 75 modal app logs velune-h3 --timestamps 2>&1 | grep -v "GET /status" | grep -v cubin_loader | tail -400 || true
