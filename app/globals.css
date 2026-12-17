@@ -95,6 +95,8 @@ button:focus-visible, a:focus-visible {
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes pop { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
 @keyframes spin { to { transform: rotate(360deg); } }
+.holo { animation: holo-shift 8s linear infinite; }
+@keyframes holo-shift { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(360deg); } }
 
 /* header */
 .header {
@@ -133,31 +135,36 @@ button:focus-visible, a:focus-visible {
 @media (hover: hover) { .icon-btn:hover { background: #fff; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08); } }
 .spacer-44 { width: 44px; }
 
-/* create: orbiting moon */
-.orbit {
+/* create: grainy holo aura behind the headline */
+.aura {
   position: absolute;
-  top: 96px; left: 50%;
-  width: 420px; height: 420px;
-  margin-left: -210px;
+  top: 70px; left: 50%;
+  width: 440px; height: 460px;
+  margin-left: -220px;
   pointer-events: none;
-  animation: screen-in 0.4s var(--ease) both;
+  animation: screen-in 0.6s var(--ease) both;
 }
-.orbit svg { position: absolute; inset: 0; }
-.orbit-arm { position: absolute; inset: 0; }
-.orbit-arm-a { animation: spin 38s linear infinite; }
-.orbit-arm-b { inset: 70px; animation: spin 26s linear infinite reverse; }
-.orbit-moon {
-  position: absolute; top: 20px; left: 50%;
-  width: 14px; height: 14px; margin: -7px 0 0 -7px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: inset -4px -2px 0 #dcd9d0, 0 0 0 1px #e4e2da, 0 4px 14px rgba(0, 0, 0, 0.1);
+.aura-blobs {
+  position: absolute; inset: 40px;
+  filter: blur(44px) saturate(1.15);
+  opacity: 0.8;
 }
-.orbit-dot {
-  position: absolute; top: 0; left: 50%;
-  width: 6px; height: 6px; margin: -3px 0 0 -3px;
-  border-radius: 50%;
-  background: #cfccc3;
+.blob { position: absolute; border-radius: 50%; mix-blend-mode: multiply; }
+.b1 { width: 200px; height: 200px; left: 20px; top: 40px; background: #b9acff; animation: drift-a 16s ease-in-out infinite alternate; }
+.b2 { width: 190px; height: 190px; right: 10px; top: 20px; background: #9fe0ff; animation: drift-b 19s ease-in-out infinite alternate; }
+.b3 { width: 210px; height: 180px; left: 110px; top: 150px; background: #b4f3da; animation: drift-c 14s ease-in-out infinite alternate; }
+.b4 { width: 170px; height: 170px; left: 10px; bottom: 30px; background: #ffd5b3; animation: drift-b 21s ease-in-out infinite alternate-reverse; }
+.b5 { width: 160px; height: 160px; right: 20px; bottom: 50px; background: #ffc2e5; animation: drift-a 17s ease-in-out infinite alternate-reverse; }
+@keyframes drift-a { from { transform: translate(0, 0) scale(1); } to { transform: translate(46px, 30px) scale(1.15); } }
+@keyframes drift-b { from { transform: translate(0, 0) scale(1.05); } to { transform: translate(-40px, 36px) scale(0.9); } }
+@keyframes drift-c { from { transform: translate(0, 0) scale(0.95); } to { transform: translate(24px, -42px) scale(1.12); } }
+.aura-grain {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  mix-blend-mode: multiply;
+  opacity: 0.5;
+  -webkit-mask-image: radial-gradient(closest-side, #000 35%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 35%, transparent 100%);
 }
 
 .hero {

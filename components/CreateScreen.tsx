@@ -127,17 +127,21 @@ export default function CreateScreen() {
 
   return (
     <div className={`screen ${leaving ? "screen-leave" : ""}`}>
-      <div className="orbit" aria-hidden="true">
-        <svg width="420" height="420" viewBox="0 0 420 420">
-          <circle cx="210" cy="210" r="190" fill="none" stroke="#E4E2DA" strokeWidth="1" />
-          <circle cx="210" cy="210" r="140" fill="none" stroke="#ECEAE3" strokeWidth="1" strokeDasharray="2 6" />
+      <div className="aura" aria-hidden="true">
+        <div className="aura-blobs">
+          <span className="blob b1" />
+          <span className="blob b2" />
+          <span className="blob b3" />
+          <span className="blob b4" />
+          <span className="blob b5" />
+        </div>
+        <svg className="aura-grain">
+          <filter id="aura-noise">
+            <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" stitchTiles="stitch" />
+            <feColorMatrix type="saturate" values="0" />
+          </filter>
+          <rect width="100%" height="100%" filter="url(#aura-noise)" />
         </svg>
-        <div className="orbit-arm orbit-arm-a">
-          <span className="orbit-moon" />
-        </div>
-        <div className="orbit-arm orbit-arm-b">
-          <span className="orbit-dot" />
-        </div>
       </div>
 
       <header className="header">

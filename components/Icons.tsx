@@ -1,3 +1,7 @@
+"use client";
+
+import { useId } from "react";
+
 // Velune icon set: one 24px grid, 1.5 strokes, round caps and joins.
 
 type P = { size?: number; color?: string; stroke?: number };
@@ -15,12 +19,36 @@ const line = (size: number, color: string, stroke: number) => ({
   focusable: false,
 });
 
-// Brand mark: a solid crescent.
-export const MoonMark = ({ size = 18, color = "#111" }: P) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden focusable={false}>
-    <path d="M20.6 14.6A8.9 8.9 0 1 1 9.4 3.4a7.1 7.1 0 0 0 11.2 11.2Z" fill={color} />
-  </svg>
-);
+// Brand mark: holographic moon phase. Colors drift slowly (see .holo in globals.css).
+export const MoonMark = ({ size = 22 }: P) => {
+  const id = useId().replace(/[^a-zA-Z0-9]/g, "");
+  return (
+    <svg className="holo" width={size} height={size} viewBox="0 0 24 24" aria-hidden focusable={false}>
+      <defs>
+        <linearGradient id={`hg${id}`} x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#8E7BFF" />
+          <stop offset="0.28" stopColor="#5DC9FF" />
+          <stop offset="0.5" stopColor="#6FE3B8" />
+          <stop offset="0.72" stopColor="#FFC978" />
+          <stop offset="1" stopColor="#FF8DCF" />
+        </linearGradient>
+        <radialGradient id={`hs${id}`} cx="8" cy="7" r="10" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.8" />
+          <stop offset="1" stopColor="#fff" stopOpacity="0" />
+        </radialGradient>
+        <mask id={`hm${id}`}>
+          <rect width="24" height="24" fill="#fff" />
+          <circle cx="16.2" cy="9.4" r="7.2" fill="#000" />
+        </mask>
+      </defs>
+      <circle cx="12" cy="12" r="9.5" fill="none" stroke="#111" strokeOpacity="0.14" strokeWidth="0.6" />
+      <g mask={`url(#hm${id})`}>
+        <circle cx="12" cy="12" r="9.5" fill={`url(#hg${id})`} />
+        <circle cx="12" cy="12" r="9.5" fill={`url(#hs${id})`} />
+      </g>
+    </svg>
+  );
+};
 
 export const GridIcon = ({ size = 18, color = "#111", stroke = 1.5 }: P) => (
   <svg {...line(size, color, stroke)}>
