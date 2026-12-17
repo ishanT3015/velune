@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import TopBar from "./TopBar";
 import AsciiField from "./AsciiField";
+import VideoInfo from "./VideoInfo";
 import { RemixIcon as RetryIcon, SparkleIcon } from "./Icons";
 import { getVideo, markDone, markFailed, updateVideo, type Video } from "@/lib/videos";
 import { haptic } from "@/lib/feel";
@@ -47,7 +48,6 @@ export default function GeneratingScreen() {
   const [phase, setPhase] = useState<Phase>("queued");
   const [secsLeft, setSecsLeft] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [promptOpen, setPromptOpen] = useState(false);
   const [loaded, setLoaded] = useState(true);
 
   const finish = (videoId: string, url?: string) => {
@@ -296,21 +296,7 @@ export default function GeneratingScreen() {
           </div>
         </div>
 
-        <div className="gen-prompt">
-          <button
-            type="button"
-            className={`gen-prompt-text ${promptOpen ? "is-open" : ""}`}
-            onClick={() => setPromptOpen((o) => !o)}
-            aria-expanded={promptOpen}
-          >
-            {video.prompt}
-          </button>
-          <span>
-            {video.length} · {video.aspect ?? "9:16"} · {video.quality === "fast" ? "Fast" : "HD"} · {video.model}
-            {video.refs ? ` · ${video.refs} ref${video.refs > 1 ? "s" : ""}` : video.hasImage ? " · From your photo" : ""}
-            {video.camera ? ` · ${video.camera}` : ""}
-          </span>
-        </div>
+        <VideoInfo video={video} prompt={video.prompt} real={real} wide={video.aspect === "16:9"} />
       </section>
 
       <footer className="gen-foot">

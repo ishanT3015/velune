@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import TopBar from "./TopBar";
 import { CheckIcon, DownloadIcon, PauseIcon, PlayIcon, RemixIcon, ShareIcon, SoundIcon, SparkleIcon } from "./Icons";
 import DemoClip, { DEMO_DURATION } from "./DemoClip";
+import VideoInfo from "./VideoInfo";
 import { getVideo, type Video } from "@/lib/videos";
 import { haptic } from "@/lib/feel";
 
@@ -123,9 +124,6 @@ export default function ResultScreen() {
 
   const prompt = video?.prompt ?? "Rainy Tokyo at night, neon on wet streets";
   const pct = Math.min(100, (time / duration) * 100);
-  const meta = [video?.length, video?.aspect ?? "9:16", video?.quality === "fast" ? "Fast" : "HD", video?.camera, src ? "Made with MiniMax H3" : "Demo · sample video"]
-    .filter(Boolean)
-    .join(" · ");
 
   return (
     <div className="screen result">
@@ -212,8 +210,7 @@ export default function ResultScreen() {
       </div>
 
       <div className="result-info rise" style={{ animationDelay: "60ms" }}>
-        <p className="caption">{prompt}</p>
-        <p className="result-meta">{meta}</p>
+        <VideoInfo video={video} prompt={prompt} real={Boolean(src)} wide={video?.aspect === "16:9"} />
       </div>
 
       <div className="result-bar rise" style={{ animationDelay: "120ms" }}>
