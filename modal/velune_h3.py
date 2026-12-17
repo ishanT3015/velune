@@ -83,6 +83,30 @@ def download() -> str:
     return path
 
 
+def _make_streamable(path: str) -> None:
+    """Move the mp4 index to the front so phones start playing before the whole file arrives,
+    and cap the bitrate so it streams smoothly on mobile data."""
+    import subprocess
+
+    tmp = path + ".web.mp4"
+    cmd = [
+        "ffmpeg", "-y", "-loglevel", "error", "-i", path,
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-maxrate", "6M", "-bufsize", "12M",
+        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", tmp,
+    ]
+    try:
+        subprocess.run(cmd, check=True, timeout=120)
+        os.replace(tmp, path)
+    except Exception:
+        # fall back to a quick remux so playback still starts early
+        try:
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-c", "copy", "-movflags", "+faststart", tmp],
+                           check=True, timeout=60)
+            os.replace(tmp, path)
+        except Exception:
+            pass
+
+
 @app.function(image=gpu_image, volumes={"/vol": volume}, cpu=8, memory=98304, timeout=2 * 3600)
 def convert_text_encoder() -> str:
     """One time, on CPU: write the FP8 text encoder next to the weights (cheap, no GPU)."""
@@ -186,6 +210,7 @@ class FastH3:
         produced = getattr(result, "video_path", None) or out_path
         if produced != out_path and os.path.exists(produced):
             os.replace(produced, out_path)
+        _make_streamable(out_path)
         volume.commit()
         jobs[job_id] = {**jobs.get(job_id, {}), "status": "done", "finished": time.time()}
         return out_path

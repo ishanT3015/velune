@@ -20,6 +20,7 @@ export default function ResultScreen() {
   const [duration, setDuration] = useState(DEMO_DURATION);
   const [muted, setMuted] = useState(false);
   const [scrubbing, setScrubbing] = useState(false);
+  const [buffering, setBuffering] = useState(false);
   const [showControls, setShowControls] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -134,6 +135,9 @@ export default function ResultScreen() {
             aria-label={`Video: ${prompt}`}
             onClick={() => (playing && !showControls ? wake() : toggle())}
             onPlay={() => setPlaying(true)}
+            onWaiting={() => setBuffering(true)}
+            onPlaying={() => setBuffering(false)}
+            onCanPlay={() => setBuffering(false)}
             onPause={() => setPlaying(false)}
             onTimeUpdate={(e) => !scrubbing && setTime(e.currentTarget.currentTime)}
             onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || DEMO_DURATION)}
@@ -145,6 +149,7 @@ export default function ResultScreen() {
         )}
 
         <div className="player-shade" aria-hidden="true" />
+        {buffering && <span className="player-buffer" aria-label="Loading video" />}
 
         <button type="button" className={`play ${playing ? "is-playing" : ""}`} aria-label={playing ? "Pause video" : "Play video"} onClick={toggle}>
           {playing ? <PauseIcon /> : <PlayIcon />}
