@@ -8,6 +8,19 @@ import { getVideo, markDone, type Video } from "@/lib/videos";
 
 const DEMO_MS = 7000; // fake render time
 
+// Vertical sine edge for the liquid front; 440px tall = 2 loops of a 220px box,
+// so sliding it up by 220px repeats seamlessly.
+function wavePath(amp: number, period: number, phase: number) {
+  let d = "M0 0";
+  for (let y = 0; y <= 440; y += 4) {
+    const x = 8 + amp * (1 + Math.sin((2 * Math.PI * y) / period + phase));
+    d += ` L${x.toFixed(2)} ${y}`;
+  }
+  return d + " L0 440 Z";
+}
+const WAVE_A = wavePath(5, 110, 0);
+const WAVE_B = wavePath(7, 146.67, 1.6);
+
 export default function GeneratingScreen() {
   const router = useRouter();
   const id = useSearchParams().get("id");
@@ -87,16 +100,21 @@ export default function GeneratingScreen() {
           aria-valuemax={100}
           aria-valuenow={pct}
         >
+          <div className="fillbox-fill" style={{ width: `${pct}%` }} />
+          {pct > 0 && pct < 100 && (
+            <div className="wave-front" style={{ left: `${pct}%` }} aria-hidden="true">
+              <svg className="wave wave-back" width="28" height="440" viewBox="0 0 28 440">
+                <path d={WAVE_B} />
+              </svg>
+              <svg className="wave wave-main" width="28" height="440" viewBox="0 0 28 440">
+                <path d={WAVE_A} />
+              </svg>
+            </div>
+          )}
           <span className="fillbox-num" aria-hidden="true">
             {pct}
             <small>%</small>
           </span>
-          <div className="fillbox-fill" style={{ height: `${pct}%` }}>
-            <span className="fillbox-num on-dark" aria-hidden="true">
-              {pct}
-              <small>%</small>
-            </span>
-          </div>
         </div>
         <div className="stage-row" aria-live="polite">
           <span>{stage}</span>

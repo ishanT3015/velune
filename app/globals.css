@@ -265,32 +265,60 @@ button:focus-visible, a:focus-visible, textarea:focus-visible {
 }
 .fillbox {
   position: relative;
+  isolation: isolate;
   width: 220px; height: 220px;
   margin-top: 28px;
   border-radius: 56px;
   overflow: hidden;
-  background: var(--card);
+  background: #ffffff;
   box-shadow: 0 0 0 1px var(--line-soft), 0 30px 70px rgba(0, 0, 0, 0.08);
+  animation: breathe 3.2s ease-in-out infinite;
 }
 .fillbox-fill {
-  position: absolute; left: 0; right: 0; bottom: 0;
+  position: absolute; top: 0; bottom: 0; left: 0;
   overflow: hidden;
   background: var(--ink);
-  transition: height 0.12s linear;
+  transition: width 0.12s linear;
 }
+/* light sweeping through the liquid */
+.fillbox-fill::after {
+  content: "";
+  position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.16) 45%, transparent 70%);
+  background-size: 220px 100%;
+  background-repeat: no-repeat;
+  animation: shimmer 2.4s ease-in-out infinite;
+}
+.wave-front {
+  position: absolute; top: 0; bottom: 0;
+  width: 28px;
+  margin-left: -9px;
+  overflow: hidden;
+  transition: left 0.12s linear;
+}
+.wave { position: absolute; top: 0; left: 0; fill: var(--ink); }
+.wave-main { animation: wave-up 1.6s linear infinite; }
+.wave-back { opacity: 0.35; animation: wave-up 2.6s linear infinite reverse; }
 .fillbox-num {
-  position: absolute; left: 0; bottom: 0;
-  width: 220px; height: 220px;
+  position: absolute; inset: 0;
   display: flex; align-items: center; justify-content: center;
   font-family: var(--display);
   font-weight: 600;
   font-size: 72px;
   letter-spacing: -0.05em;
   font-variant-numeric: tabular-nums;
-  color: var(--ink);
+  color: #ffffff;
+  mix-blend-mode: difference; /* dark on white, white on the liquid */
+  pointer-events: none;
 }
-.fillbox-num small { font-size: 32px; margin-left: 2px; letter-spacing: -0.02em; opacity: 0.55; }
-.fillbox-num.on-dark { color: #fff; }
+.fillbox-num small { font-size: 32px; margin-left: 2px; letter-spacing: -0.02em; opacity: 0.6; }
+
+@keyframes wave-up { from { transform: translateY(0); } to { transform: translateY(-220px); } }
+@keyframes shimmer { from { background-position: -220px 0; } to { background-position: 260px 0; } }
+@keyframes breathe {
+  0%, 100% { box-shadow: 0 0 0 1px var(--line-soft), 0 30px 70px rgba(0, 0, 0, 0.08); }
+  50% { box-shadow: 0 0 0 1px var(--line-soft), 0 34px 80px rgba(0, 0, 0, 0.13); }
+}
 .stage-row {
   display: flex; justify-content: space-between;
   width: 220px;
