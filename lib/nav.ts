@@ -3,6 +3,7 @@
 type Router = { push: (href: string) => void; replace: (href: string) => void };
 
 export function go(router: Router, href: string, replace = false) {
+  document.documentElement.dataset.nav = "forward";
   const nav = () => (replace ? router.replace(href) : router.push(href));
   const doc = document as Document & { startViewTransition?: (cb: () => Promise<void>) => unknown };
   if (!doc.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {

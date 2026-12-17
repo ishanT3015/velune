@@ -1,3 +1,4 @@
+import NavMode from "@/components/NavMode";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <div className="app">{children}</div>
+        <NavMode />
         <svg className="grain" aria-hidden="true">
           <filter id="velune-grain">
             <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch" />

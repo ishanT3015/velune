@@ -894,3 +894,12 @@ button.menu-option:active { transform: scale(0.97); background: #efede8; }
 }
 .tile-preview { opacity: 0; transition: opacity 0.2s var(--ease); }
 img.tile-video { background: #16161a; }
+
+/* going back shouldn't look like a reload: no entry animations, no page fade */
+html[data-nav="back"] .screen,
+html[data-nav="back"] .screen .rise,
+html[data-nav="back"] .screen .pop,
+html[data-nav="back"] .tile-wrap,
+html[data-nav="back"] .aura,
+html[data-nav="back"] .player { animation: none !important; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.16s; }
