@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import TopBar from "./TopBar";
 import DemoClip from "./DemoClip";
+import { SparkleIcon } from "./Icons";
 import { loadVideos, type Video } from "@/lib/videos";
 
 export default function LibraryScreen() {
@@ -19,9 +20,15 @@ export default function LibraryScreen() {
 
       {videos && videos.length === 0 && (
         <div className="empty">
-          <p className="sub" style={{ margin: 0 }}>
-            Your videos will show up here.
-          </p>
+          <span className="empty-badge pop">
+            <SparkleIcon size={22} />
+          </span>
+          <div>
+            <p className="empty-title">Nothing made yet</p>
+            <p className="sub" style={{ margin: "6px 0 0" }}>
+              Your videos will show up here.
+            </p>
+          </div>
           <Link className="dark-btn tap" href="/">
             Make your first video
           </Link>

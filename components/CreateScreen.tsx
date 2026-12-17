@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { CheckIcon, ChevronIcon, GridIcon, ImageIcon, MoonIcon, UpIcon, XIcon } from "./Icons";
+import { ArrowUpIcon, CheckIcon, ChevronIcon, GridIcon, MoonMark, PhotoPlusIcon, XIcon } from "./Icons";
 import { addVideo, imageCache, MODELS, newId, type Length } from "@/lib/videos";
 import { haptic, IDEAS, reducedMotion } from "@/lib/feel";
 
@@ -142,7 +142,7 @@ export default function CreateScreen() {
 
       <header className="header">
         <Link href="/" className="brand tap" aria-label="Velune home">
-          <MoonIcon />
+          <MoonMark />
           Velune
         </Link>
         <Link href="/library" className="icon-btn tap" aria-label="Your videos" onClick={() => haptic()}>
@@ -249,7 +249,12 @@ export default function CreateScreen() {
                 fileRef.current?.click();
               }}
             >
-              <ImageIcon color={image ? "#fff" : "#111"} />
+              {image ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={image} alt="" className="round-btn-img" />
+              ) : (
+                <PhotoPlusIcon />
+              )}
             </button>
 
             <button
@@ -292,7 +297,7 @@ export default function CreateScreen() {
               aria-label={leaving ? "Starting" : "Generate video"}
               disabled={!canGo}
             >
-              {leaving ? <span className="spinner" aria-hidden="true" /> : <UpIcon />}
+              {leaving ? <span className="spinner" aria-hidden="true" /> : <ArrowUpIcon />}
             </button>
           </div>
         </div>

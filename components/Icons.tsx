@@ -1,88 +1,113 @@
-type P = { size?: number; color?: string };
+// Velune icon set: one 24px grid, 1.5 strokes, round caps and joins.
 
-const base = (size: number) => ({
+type P = { size?: number; color?: string; stroke?: number };
+
+const line = (size: number, color: string, stroke: number) => ({
   width: size,
   height: size,
   viewBox: "0 0 24 24",
   fill: "none",
-  "aria-hidden": true,
+  stroke: color,
+  strokeWidth: stroke,
   strokeLinecap: "round" as const,
   strokeLinejoin: "round" as const,
+  "aria-hidden": true,
+  focusable: false,
 });
 
-export const MoonIcon = ({ size = 20, color = "#111" }: P) => (
-  <svg {...base(size)} stroke={color} strokeWidth={1.5}>
-    <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />
+// Brand mark: a solid crescent.
+export const MoonMark = ({ size = 18, color = "#111" }: P) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden focusable={false}>
+    <path d="M20.6 14.6A8.9 8.9 0 1 1 9.4 3.4a7.1 7.1 0 0 0 11.2 11.2Z" fill={color} />
   </svg>
 );
 
-export const GridIcon = ({ size = 18, color = "#111" }: P) => (
-  <svg {...base(size)} stroke={color} strokeWidth={1.5}>
-    <rect x="4" y="4" width="7" height="7" rx="2" />
-    <rect x="13" y="4" width="7" height="7" rx="2" />
-    <rect x="4" y="13" width="7" height="7" rx="2" />
-    <rect x="13" y="13" width="7" height="7" rx="2" />
+export const GridIcon = ({ size = 18, color = "#111", stroke = 1.5 }: P) => (
+  <svg {...line(size, color, stroke)}>
+    <rect x="4" y="4" width="6.5" height="6.5" rx="2" />
+    <rect x="13.5" y="4" width="6.5" height="6.5" rx="2" />
+    <rect x="4" y="13.5" width="6.5" height="6.5" rx="2" />
+    <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="3.25" />
   </svg>
 );
 
-export const BackIcon = ({ size = 18, color = "#111" }: P) => (
-  <svg {...base(size)} stroke={color} strokeWidth={1.7}>
-    <path d="M15 5l-7 7 7 7" />
+export const BackIcon = ({ size = 18, color = "#111", stroke = 1.75 }: P) => (
+  <svg {...line(size, color, stroke)}>
+    <path d="M14.5 5.5 8 12l6.5 6.5" />
   </svg>
 );
 
-export const ImageIcon = ({ size = 18, color = "#111" }: P) => (
-  <svg {...base(size)} stroke={color} strokeWidth={1.6}>
-    <rect x="3.5" y="5" width="17" height="14" rx="3" />
-    <circle cx="9" cy="10" r="1.6" />
-    <path d="M20.5 15.5l-4.5-4.5-8 8" />
+export const PhotoPlusIcon = ({ size = 19, color = "#111", stroke = 1.5 }: P) => (
+  <svg {...line(size, color, stroke)}>
+    <path d="M12 20H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v5" />
+    <circle cx="9" cy="9" r="1.5" />
+    <path d="m4.5 16.5 4-4a1.6 1.6 0 0 1 2.2 0l3.3 3.3" />
+    <path d="M18.5 15.5v5M16 18h5" />
   </svg>
 );
 
-export const ChevronIcon = ({ size = 12, color = "#6E6E73" }: P) => (
-  <svg {...base(size)} stroke={color} strokeWidth={2}>
-    <path d="M6 9l6 6 6-6" />
+export const ChevronIcon = ({ size = 13, color = "#6E6E73", stroke = 1.75 }: P) => (
+  <svg {...line(size, color, stroke)}>
+    <path d="m6.5 9.5 5.5 5.5 5.5-5.5" />
   </svg>
 );
 
-export const CheckIcon = ({ size = 16, color = "#111" }: P) => (
-  <svg {...base(size)} stroke={color} strokeWidth={2}>
-    <path d="M5 12l5 5 9-10" />
+export const CheckIcon = ({ size = 16, color = "#111", stroke = 2 }: P) => (
+  <svg {...line(size, color, stroke)}>
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
   </svg>
 );
 
-export const UpIcon = ({ size = 18, color = "#fff" }: P) => (
-  <svg {...base(size)} stroke={color} strokeWidth={2}>
-    <path d="M12 19V5M6 11l6-6 6 6" />
+export const ArrowUpIcon = ({ size = 18, color = "#fff", stroke = 2 }: P) => (
+  <svg {...line(size, color, stroke)}>
+    <path d="M12 19V5.5M6.5 11 12 5.5 17.5 11" />
   </svg>
 );
 
-export const XIcon = ({ size = 10, color = "#fff" }: P) => (
-  <svg {...base(size)} stroke={color} strokeWidth={3}>
-    <path d="M6 6l12 12M18 6L6 18" />
+export const XIcon = ({ size = 10, color = "#fff", stroke = 2.5 }: P) => (
+  <svg {...line(size, color, stroke)}>
+    <path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5" />
   </svg>
 );
 
-export const PlayIcon = ({ size = 22 }: P) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="#fff" aria-hidden>
-    <path d="M8 5.5v13l11-6.5-11-6.5Z" />
+export const PlayIcon = ({ size = 22, color = "#fff" }: P) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden focusable={false}>
+    <path d="M8.5 6.3v11.4a1 1 0 0 0 1.5.86l9.3-5.7a1 1 0 0 0 0-1.72L10 5.44a1 1 0 0 0-1.5.86Z" fill={color} />
   </svg>
 );
 
-export const DownloadIcon = ({ size = 18, color = "#fff" }: P) => (
-  <svg {...base(size)} stroke={color} strokeWidth={1.8}>
-    <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+export const DownloadIcon = ({ size = 19, color = "#fff", stroke = 1.75 }: P) => (
+  <svg {...line(size, color, stroke)}>
+    <path d="M12 4.5v10M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />
   </svg>
 );
 
-export const ShareIcon = ({ size = 18, color = "#111" }: P) => (
-  <svg {...base(size)} stroke={color} strokeWidth={1.8}>
-    <path d="M12 15V4M7 9l5-5 5 5M5 14v5h14v-5" />
+export const ShareIcon = ({ size = 19, color = "#111", stroke = 1.6 }: P) => (
+  <svg {...line(size, color, stroke)}>
+    <path d="M12 14.5V3.5M8 7.5l4-4 4 4" />
+    <path d="M8 10.5H7a2.5 2.5 0 0 0-2.5 2.5v5A2.5 2.5 0 0 0 7 20.5h10a2.5 2.5 0 0 0 2.5-2.5v-5a2.5 2.5 0 0 0-2.5-2.5h-1" />
   </svg>
 );
 
-export const RemixIcon = ({ size = 18, color = "#111" }: P) => (
-  <svg {...base(size)} stroke={color} strokeWidth={1.8}>
-    <path d="M4 12a8 8 0 0 1 14-5.3M20 4v5h-5M20 12a8 8 0 0 1-14 5.3M4 20v-5h5" />
+export const RemixIcon = ({ size = 19, color = "#111", stroke = 1.6 }: P) => (
+  <svg {...line(size, color, stroke)}>
+    <path d="M19.5 11a7.5 7.5 0 0 0-13-4.2L4.5 9" />
+    <path d="M4.5 4.5V9H9" />
+    <path d="M4.5 13a7.5 7.5 0 0 0 13 4.2l2-2.2" />
+    <path d="M19.5 19.5V15H15" />
+  </svg>
+);
+
+export const SparkleIcon = ({ size = 18, color = "#111", stroke = 1.5 }: P) => (
+  <svg {...line(size, color, stroke)}>
+    <path d="M12 3.5c.5 3.8 2.7 6 6.5 6.5-3.8.5-6 2.7-6.5 6.5-.5-3.8-2.7-6-6.5-6.5 3.8-.5 6-2.7 6.5-6.5Z" />
+    <path d="M18.5 15.5c.2 1.4 1 2.2 2.5 2.5-1.5.3-2.3 1.1-2.5 2.5-.2-1.4-1-2.2-2.5-2.5 1.5-.3 2.3-1.1 2.5-2.5Z" />
+  </svg>
+);
+
+export const BellIcon = ({ size = 17, color = "#111", stroke = 1.6 }: P) => (
+  <svg {...line(size, color, stroke)}>
+    <path d="M6.5 10a5.5 5.5 0 1 1 11 0c0 4.3 1.8 5.8 1.8 5.8H4.7s1.8-1.5 1.8-5.8Z" />
+    <path d="M10 19a2 2 0 0 0 4 0" />
   </svg>
 );

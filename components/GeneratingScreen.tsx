@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import TopBar from "./TopBar";
-import { CheckIcon } from "./Icons";
+import { BellIcon, CheckIcon } from "./Icons";
 import { getVideo, markDone, type Video } from "@/lib/videos";
 import { haptic } from "@/lib/feel";
 
@@ -160,7 +160,7 @@ export default function GeneratingScreen() {
 
       <div className="actions-col rise" style={{ animationDelay: "380ms" }}>
         <button type="button" className="wide-btn tap" onClick={askNotify} disabled={notify}>
-          {notify && <CheckIcon size={16} color="#5F5F64" />}
+          {notify ? <CheckIcon size={16} color="#5F5F64" /> : <BellIcon />}
           {notify ? "We'll let you know" : "Notify me when it's ready"}
         </button>
       </div>

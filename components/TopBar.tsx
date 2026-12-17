@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BackIcon } from "./Icons";
+import { BackIcon, MoonMark } from "./Icons";
 
 export default function TopBar({ title, back = "/", brand = false }: { title: string; back?: string; brand?: boolean }) {
   return (
@@ -8,6 +8,7 @@ export default function TopBar({ title, back = "/", brand = false }: { title: st
         <BackIcon />
       </Link>
       <span className={brand ? "brand" : "header-title"} style={brand ? { fontSize: 20 } : undefined}>
+        {brand && <MoonMark size={16} />}
         {title}
       </span>
       <span className="spacer-44" />

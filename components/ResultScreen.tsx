@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import TopBar from "./TopBar";
-import { DownloadIcon, PlayIcon, RemixIcon, ShareIcon } from "./Icons";
+import { CheckIcon, DownloadIcon, PlayIcon, RemixIcon, ShareIcon } from "./Icons";
 import DemoClip, { DEMO_DURATION } from "./DemoClip";
 import { getVideo, type Video } from "@/lib/videos";
 import { haptic } from "@/lib/feel";
@@ -106,6 +106,7 @@ export default function ResultScreen() {
 
       {toast && (
         <div className="toast" role="status">
+          <CheckIcon size={14} color="#fff" />
           {toast}
         </div>
       )}
