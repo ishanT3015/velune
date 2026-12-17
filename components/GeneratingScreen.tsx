@@ -7,7 +7,6 @@ import TopBar from "./TopBar";
 import { getVideo, markDone, type Video } from "@/lib/videos";
 
 const DEMO_MS = 7000; // fake render time
-const MOON = 180;
 
 export default function GeneratingScreen() {
   const router = useRouter();
@@ -55,6 +54,11 @@ export default function GeneratingScreen() {
     }
   };
 
+  const pct = Math.floor(progress * 100);
+  const stage = pct < 12 ? "Writing the shot" : pct < 88 ? "Rendering frames" : pct < 100 ? "Adding sound" : "Done";
+  const secsLeft = Math.ceil(((1 - progress) * DEMO_MS) / 1000);
+  const left = pct >= 100 ? "Opening…" : `About ${secsLeft}s left`;
+
   if (!id) {
     return (
       <>
@@ -73,23 +77,32 @@ export default function GeneratingScreen() {
     <>
       <TopBar title="Velune" brand />
 
-      <section className="center-stage" aria-live="polite">
+      <section className="center-stage">
+        <h1 className="gen-title">Creating your video</h1>
         <div
-          className="moon"
+          className="fillbox"
           role="progressbar"
           aria-label="Video progress"
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-valuenow={Math.round(progress * 100)}
+          aria-valuenow={pct}
         >
-          <div className="moon-shade" style={{ ["--shade" as string]: `${progress * MOON}px` }} />
+          <span className="fillbox-num" aria-hidden="true">
+            {pct}
+            <small>%</small>
+          </span>
+          <div className="fillbox-fill" style={{ height: `${pct}%` }}>
+            <span className="fillbox-num on-dark" aria-hidden="true">
+              {pct}
+              <small>%</small>
+            </span>
+          </div>
         </div>
-        <h1 className="display sm">
-          Creating your
-          <br />
-          video
-        </h1>
-        <p className="sub">Usually under a minute. You can leave — we&apos;ll keep going.</p>
+        <div className="stage-row" aria-live="polite">
+          <span>{stage}</span>
+          <span>{left}</span>
+        </div>
+        <p className="sub">You can leave this screen — we&apos;ll keep going.</p>
       </section>
 
       {video && (

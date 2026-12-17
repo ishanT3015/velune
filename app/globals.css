@@ -256,22 +256,49 @@ button:focus-visible, a:focus-visible, textarea:focus-visible {
   padding: 0 32px 20px;
   text-align: center;
 }
-.moon {
+.gen-title {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 22px;
+  letter-spacing: -0.03em;
+}
+.fillbox {
   position: relative;
-  width: 180px; height: 180px;
-  border-radius: 50%;
+  width: 220px; height: 220px;
+  margin-top: 28px;
+  border-radius: 56px;
   overflow: hidden;
-  background: #fff;
+  background: var(--card);
   box-shadow: 0 0 0 1px var(--line-soft), 0 30px 70px rgba(0, 0, 0, 0.08);
 }
-.moon-shade {
-  position: absolute; inset: 0;
-  border-radius: 50%;
-  background: var(--line-soft);
-  transform: translateX(var(--shade, 0px));
-  transition: transform 0.4s linear;
+.fillbox-fill {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  overflow: hidden;
+  background: var(--ink);
+  transition: height 0.12s linear;
 }
-.display.sm { font-size: 36px; margin-top: 48px; }
+.fillbox-num {
+  position: absolute; left: 0; bottom: 0;
+  width: 220px; height: 220px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 72px;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.fillbox-num small { font-size: 32px; margin-left: 2px; letter-spacing: -0.02em; opacity: 0.55; }
+.fillbox-num.on-dark { color: #fff; }
+.stage-row {
+  display: flex; justify-content: space-between;
+  width: 220px;
+  margin-top: 16px;
+  font-size: 13px; color: var(--muted-2);
+  font-variant-numeric: tabular-nums;
+}
+.center-stage .sub { margin-top: 36px; }
 .card {
   margin: 0 16px;
   padding: 18px;
