@@ -19,10 +19,14 @@ export async function POST(req: Request) {
 
   try {
     const res = await modalFetch("/generate", { method: "POST", body: JSON.stringify({ prompt, seconds }) });
-    if (!res.ok) return Response.json({ error: "Couldn't start your video. Try again." }, { status: 502 });
+    if (!res.ok) {
+      console.error("modal /generate failed", res.status, (await res.text()).slice(0, 500));
+      return Response.json({ error: `Couldn't start your video (${res.status}). Try again.` }, { status: 502 });
+    }
     const data = (await res.json()) as { id: string };
     return Response.json({ id: data.id });
-  } catch {
+  } catch (e) {
+    console.error("modal /generate unreachable", e);
     return Response.json({ error: "Couldn't reach the video server. Try again." }, { status: 502 });
   }
 }
