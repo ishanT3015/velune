@@ -130,7 +130,12 @@ export default function GeneratingScreen() {
         const res = await fetch("/api/generate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt: v.sendPrompt ?? v.prompt, length: v.length }),
+          body: JSON.stringify({
+            prompt: v.sendPrompt ?? v.prompt,
+            length: v.length,
+            aspect: v.aspect ?? "9:16",
+            quality: v.quality ?? "hd",
+          }),
         });
         const data = (await res.json()) as { id?: string; error?: string };
         if (!res.ok || !data.id) throw new Error(data.error || "Couldn't start your video. Try again.");
@@ -268,7 +273,7 @@ export default function GeneratingScreen() {
 
       <section className="gen">
         <div
-          className="gen-panel"
+          className={`gen-panel ${video.aspect === "16:9" ? "is-wide" : ""}`}
           role="progressbar"
           aria-label="Video progress"
           aria-valuemin={0}
@@ -300,7 +305,7 @@ export default function GeneratingScreen() {
             {video.prompt}
           </button>
           <span>
-            {video.length} · 9:16 · {video.model}
+            {video.length} · {video.aspect ?? "9:16"} · {video.quality === "fast" ? "Fast" : "HD"} · {video.model}
             {video.refs ? ` · ${video.refs} ref${video.refs > 1 ? "s" : ""}` : video.hasImage ? " · From your photo" : ""}
             {video.camera ? ` · ${video.camera}` : ""}
           </span>

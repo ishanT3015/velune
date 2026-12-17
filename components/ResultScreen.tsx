@@ -123,7 +123,7 @@ export default function ResultScreen() {
 
   const prompt = video?.prompt ?? "Rainy Tokyo at night, neon on wet streets";
   const pct = Math.min(100, (time / duration) * 100);
-  const meta = [video?.length, "9:16", video?.camera, src ? "Made with MiniMax H3" : "Demo · sample video"]
+  const meta = [video?.length, video?.aspect ?? "9:16", video?.quality === "fast" ? "Fast" : "HD", video?.camera, src ? "Made with MiniMax H3" : "Demo · sample video"]
     .filter(Boolean)
     .join(" · ");
 
@@ -131,7 +131,7 @@ export default function ResultScreen() {
     <div className="screen result">
       <TopBar title={shortTitle(prompt)} back="/library" />
 
-      <div className={`player ${showControls ? "" : "controls-hidden"}`} onPointerMove={() => playing && wake()}>
+      <div className={`player ${video?.aspect === "16:9" ? "is-wide" : ""} ${showControls ? "" : "controls-hidden"}`} onPointerMove={() => playing && wake()}>
         {src ? (
           <video
             ref={videoRef}

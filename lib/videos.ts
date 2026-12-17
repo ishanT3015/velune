@@ -2,6 +2,8 @@
 // Real videos carry a jobId from the Modal backend and, once done, a url to the mp4.
 
 export type Length = "5s" | "10s" | "15s";
+export type Aspect = "9:16" | "16:9";
+export type Quality = "hd" | "fast";
 
 export type Video = {
   id: string;
@@ -18,6 +20,8 @@ export type Video = {
   refs?: number;
   camera?: string;
   sendPrompt?: string; // full prompt sent to the backend (with camera move)
+  aspect?: Aspect;
+  quality?: Quality;
 };
 
 export const MODELS = [

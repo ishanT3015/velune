@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUpIcon, CameraIcon, CheckIcon, ChevronIcon, GridIcon, ImagesIcon, PlusIcon, XIcon } from "./Icons";
-import { addVideo, imageCache, isRealMode, MODELS, newId, type Length } from "@/lib/videos";
+import { addVideo, imageCache, isRealMode, MODELS, newId, type Aspect, type Length, type Quality } from "@/lib/videos";
 import { haptic, IDEAS, reducedMotion } from "@/lib/feel";
 import { go } from "@/lib/nav";
 
@@ -59,6 +59,8 @@ export default function CreateScreen() {
   const [dragging, setDragging] = useState(false);
   const [refs, setRefs] = useState<string[]>([]);
   const [camera, setCamera] = useState<string | null>(null);
+  const [aspect, setAspect] = useState<Aspect>("9:16");
+  const [quality, setQuality] = useState<Quality>("hd");
   const [addOpen, setAddOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const addRef = useRef<HTMLDivElement>(null);
@@ -162,6 +164,8 @@ export default function CreateScreen() {
         real: true,
         camera: camera ?? undefined,
         sendPrompt: fullPrompt,
+        aspect,
+        quality,
       });
       go(router, `/generating?id=${id}`);
       return;
@@ -176,6 +180,8 @@ export default function CreateScreen() {
       hasImage: refs.length > 0,
       refs: refs.length,
       camera: camera ?? undefined,
+      aspect,
+      quality,
       createdAt: Date.now(),
       status: "generating",
     });
@@ -270,6 +276,19 @@ export default function CreateScreen() {
         )}
 
         <div className={`composer ${focused ? "is-focused" : ""}`}>
+          <button
+            type="button"
+            className="setting-chip tap"
+            onClick={() => {
+              haptic();
+              setAddOpen(true);
+              setMenuOpen(false);
+            }}
+            aria-label={`Format ${aspect}, quality ${quality === "hd" ? "HD" : "Fast"}. Change`}
+          >
+            <span className={`shape-ico ${aspect === "16:9" ? "is-wide" : ""}`} aria-hidden="true" />
+            {aspect} · {quality === "hd" ? "HD" : "Fast"}
+          </button>
           {(refs.length > 0 || camera) && (
             <div className="attach-row pop">
               {refs.map((src, i) => (
@@ -332,6 +351,45 @@ export default function CreateScreen() {
               </button>
               {addOpen && (
                 <div className="menu add-menu" role="menu">
+                  <div className="menu-label">Format</div>
+                  <div className="cam-grid">
+                    {(["9:16", "16:9"] as Aspect[]).map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        className={`cam-opt opt-2 tap ${aspect === f ? "is-on" : ""}`}
+                        aria-pressed={aspect === f}
+                        onClick={() => {
+                          if (f !== aspect) haptic(6);
+                          setAspect(f);
+                        }}
+                      >
+                        <span>
+                          <span className={`shape-ico ${f === "16:9" ? "is-wide" : ""}`} aria-hidden="true" />
+                          {f}
+                        </span>
+                        <small>{f === "9:16" ? "Reels, Shorts" : "YouTube, desktop"}</small>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="menu-label">Quality</div>
+                  <div className="cam-grid">
+                    {(["hd", "fast"] as Quality[]).map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        className={`cam-opt opt-2 tap ${quality === q ? "is-on" : ""}`}
+                        aria-pressed={quality === q}
+                        onClick={() => {
+                          if (q !== quality) haptic(6);
+                          setQuality(q);
+                        }}
+                      >
+                        <span>{q === "hd" ? "HD" : "Fast"}</span>
+                        <small>{q === "hd" ? "768p · sharpest" : "540p · ~30% cheaper"}</small>
+                      </button>
+                    ))}
+                  </div>
                   <button
                     type="button"
                     role="menuitem"

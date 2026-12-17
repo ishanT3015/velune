@@ -114,14 +114,14 @@ export default function LibraryScreen() {
                     ) : (
                       <DemoClip still />
                     )}
-                    <span className="tile-badge">{making ? "Making…" : v.length}</span>
+                    <span className="tile-badge">{making ? "Making…" : `${v.length}${v.quality === "fast" ? " · Fast" : ""}`}</span>
                   </div>
                   <p>{v.prompt}</p>
                   <span className="tile-date">{ago(v.createdAt)}</span>
                 </>
               );
               return (
-                <div key={v.id} className="tile-wrap" style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}>
+                <div key={v.id} className={`tile-wrap ${v.aspect === "16:9" ? "is-wide" : ""}`} style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}>
                   {editing ? (
                     <div className="tile">{tile}</div>
                   ) : (

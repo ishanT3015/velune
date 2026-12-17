@@ -35,8 +35,14 @@ OUT_DIR = "/vol/out"
 
 # Legal H3 frame counts are 17n+5 (24 fps).
 FRAMES = {5: 124, 10: 243, 15: 345}
-# Vertical 9:16, 768p short side.
-WIDTH, HEIGHT = 768, 1344
+# (width, height) per format and quality. HD = 768p short side; Fast = 544p (FastVideo's tested 960x544 shape).
+SIZES = {
+    ("9:16", "hd"): (768, 1344),
+    ("16:9", "hd"): (1344, 768),
+    ("9:16", "fast"): (544, 960),
+    ("16:9", "fast"): (960, 544),
+}
+WIDTH, HEIGHT = SIZES[("9:16", "hd")]
 
 volume = modal.Volume.from_name("velune-h3", create_if_missing=True)
 jobs = modal.Dict.from_name("velune-h3-jobs", create_if_missing=True)
@@ -179,15 +185,15 @@ def _build_generator(*, use_adaln_table: bool, offload_text_encoder: bool):
         ))
 
 
-def _request(prompt: str, seconds: int, out_path: str, seed: int):
+def _request(prompt: str, seconds: int, out_path: str, seed: int, width: int = WIDTH, height: int = HEIGHT):
     from fastvideo.api import GenerationRequest, OutputConfig, SamplingConfig
 
     return GenerationRequest(
         prompt=f"integrated_multimodal_description: {prompt}",
         negative_prompt="",
         sampling=SamplingConfig(
-            height=HEIGHT,
-            width=WIDTH,
+            height=height,
+            width=width,
             num_frames=FRAMES.get(seconds, FRAMES[10]),
             fps=24,
             num_inference_steps=5,  # five sigma points = four DiT forwards
@@ -284,11 +290,11 @@ class FastH3:
         print("[velune] container ready (restored from snapshot if no 'loading model' line just above)", flush=True)
 
     @modal.method()
-    def generate(self, job_id: str, prompt: str, seconds: int) -> str:
+    def generate(self, job_id: str, prompt: str, seconds: int, width: int = WIDTH, height: int = HEIGHT) -> str:
         jobs[job_id] = {**jobs.get(job_id, {}), "status": "running", "started": time.time()}
         out_path = f"/tmp/{job_id}.mp4"
         seed = int.from_bytes(os.urandom(4), "little") % 2_000_000_000
-        result = self.generator.generate(_request(prompt, seconds, out_path, seed))
+        result = self.generator.generate(_request(prompt, seconds, out_path, seed, width, height))
         produced = getattr(result, "video_path", None) or out_path
         with open(produced, "rb") as f:
             data = f.read()
@@ -362,13 +368,16 @@ def api():
     class GenerateBody(BaseModel):
         prompt: str = Field(min_length=1, max_length=1200)
         seconds: int = 10
+        aspect: str = "9:16"
+        quality: str = "hd"
 
     @web.post("/generate")
     def start(body: GenerateBody):
         seconds = body.seconds if body.seconds in FRAMES else 10
+        width, height = SIZES.get((body.aspect, body.quality), SIZES[("9:16", "hd")])
         job_id = str(uuid.uuid4())
-        jobs[job_id] = {"status": "queued", "created": time.time(), "seconds": seconds}
-        call = FastH3().generate.spawn(job_id, body.prompt.strip(), seconds)
+        jobs[job_id] = {"status": "queued", "created": time.time(), "seconds": seconds, "w": width, "h": height}
+        call = FastH3().generate.spawn(job_id, body.prompt.strip(), seconds, width, height)
         jobs[job_id] = {**jobs[job_id], "call_id": call.object_id}
         return {"id": job_id}
 

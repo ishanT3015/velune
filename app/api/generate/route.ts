@@ -7,7 +7,7 @@ const SECONDS: Record<string, number> = { "5s": 5, "10s": 10, "15s": 15 };
 export async function POST(req: Request) {
   if (!realMode()) return Response.json({ error: "Real videos aren't switched on yet." }, { status: 503 });
 
-  let body: { prompt?: unknown; length?: unknown };
+  let body: { prompt?: unknown; length?: unknown; aspect?: unknown; quality?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -16,9 +16,11 @@ export async function POST(req: Request) {
   const prompt = typeof body.prompt === "string" ? body.prompt.trim().slice(0, 1200) : "";
   if (!prompt) return Response.json({ error: "Type an idea first." }, { status: 400 });
   const seconds = SECONDS[String(body.length)] ?? 10;
+  const aspect = body.aspect === "16:9" ? "16:9" : "9:16";
+  const quality = body.quality === "fast" ? "fast" : "hd";
 
   try {
-    const res = await modalFetch("/generate", { method: "POST", body: JSON.stringify({ prompt, seconds }) });
+    const res = await modalFetch("/generate", { method: "POST", body: JSON.stringify({ prompt, seconds, aspect, quality }) });
     if (!res.ok) {
       console.error("modal /generate failed", res.status, (await res.text()).slice(0, 500));
       return Response.json({ error: `Couldn't start your video (${res.status}). Try again.` }, { status: 502 });
