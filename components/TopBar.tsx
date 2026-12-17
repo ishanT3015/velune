@@ -25,7 +25,7 @@ export default function TopBar({
         aria-label="Back"
         onClick={(e) => {
           // go back in history (keeps the previous screen as it was) when we came from inside the site
-          if (window.history.length > 1 && document.referrer.startsWith(window.location.origin)) {
+          if (document.documentElement.dataset.inSite === "1") {
             e.preventDefault();
             document.documentElement.dataset.nav = "back";
             router.back();
