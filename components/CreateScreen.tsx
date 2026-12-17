@@ -234,7 +234,7 @@ export default function CreateScreen() {
           </span>
         </h1>
         <p className="sub rise" style={{ animationDelay: "90ms" }}>
-          Type an idea. Get a video with sound.
+          Type an idea. Get a video with sound in under a minute.
         </p>
       </section>
 

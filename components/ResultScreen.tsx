@@ -9,6 +9,13 @@ import DemoClip, { DEMO_DURATION } from "./DemoClip";
 import { getVideo, type Video } from "@/lib/videos";
 import { haptic } from "@/lib/feel";
 
+// First few words of the prompt, used as the page title.
+function shortTitle(prompt: string) {
+  const words = prompt.replace(/[.,!?;:]+$/g, "").split(/\s+/);
+  const t = words.slice(0, 4).join(" ");
+  return words.length > 4 || t.length > 26 ? `${t.slice(0, 26).trim()}…` : t;
+}
+
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 export default function ResultScreen() {
@@ -116,11 +123,13 @@ export default function ResultScreen() {
 
   const prompt = video?.prompt ?? "Rainy Tokyo at night, neon on wet streets";
   const pct = Math.min(100, (time / duration) * 100);
-  const meta = [video?.length, "9:16", video?.model ?? "MiniMax H3", video?.camera].filter(Boolean).join(" · ");
+  const meta = [video?.length, "9:16", video?.camera, src ? "Made with MiniMax H3" : "Demo · sample video"]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <div className="screen result">
-      <TopBar title="Your video" back="/library" />
+      <TopBar title={shortTitle(prompt)} back="/library" />
 
       <div className={`player ${showControls ? "" : "controls-hidden"}`} onPointerMove={() => playing && wake()}>
         {src ? (
@@ -205,7 +214,6 @@ export default function ResultScreen() {
       <div className="result-info rise" style={{ animationDelay: "60ms" }}>
         <p className="caption">{prompt}</p>
         <p className="result-meta">{meta}</p>
-        <p className="demo-note">{src ? "Made with MiniMax H3" : "Demo mode · this is a sample video"}</p>
       </div>
 
       <div className="result-bar rise" style={{ animationDelay: "120ms" }}>
@@ -227,11 +235,13 @@ export default function ResultScreen() {
             Save video
           </button>
         )}
-        <button type="button" className="square-btn tap" onClick={share} aria-label="Share">
+        <button type="button" className="square-btn tap" onClick={share}>
           <ShareIcon />
+          <span>Share</span>
         </button>
-        <Link className="square-btn tap" href={`/?prompt=${encodeURIComponent(prompt)}`} onClick={() => haptic()} aria-label="Remix this prompt">
+        <Link className="square-btn tap" href={`/?prompt=${encodeURIComponent(prompt)}`} onClick={() => haptic()}>
           <RemixIcon />
+          <span>Redo</span>
         </Link>
       </div>
 

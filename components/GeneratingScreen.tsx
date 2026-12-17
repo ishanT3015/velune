@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import TopBar from "./TopBar";
 import AsciiField from "./AsciiField";
-import { BellIcon, CheckIcon, RemixIcon as RetryIcon, SparkleIcon } from "./Icons";
+import { RemixIcon as RetryIcon, SparkleIcon } from "./Icons";
 import { getVideo, markDone, markFailed, type Video } from "@/lib/videos";
 import { haptic } from "@/lib/feel";
 import { go } from "@/lib/nav";
@@ -25,6 +25,16 @@ const DEMO_STEPS = [
 
 type Phase = "queued" | "running" | "done" | "failed";
 
+// Turn backend errors into a reason people can act on.
+function friendlyError(raw?: string) {
+  const e = (raw ?? "").toLowerCase();
+  if (e.includes("out of memory") || e.includes("oom")) return "The GPU ran out of room. Try a shorter video.";
+  if (e.includes("timeout") || e.includes("timed out")) return "That took too long to render. Try again.";
+  if (e.includes("lost")) return "This video was lost on the server. Make it again.";
+  if (e.includes("blocked") || e.includes("safety") || e.includes("moderat")) return "That prompt was blocked. Try wording it differently.";
+  return "The GPU hit a snag. Try again in a moment.";
+}
+
 export default function GeneratingScreen() {
   const router = useRouter();
   const id = useSearchParams().get("id");
@@ -33,20 +43,12 @@ export default function GeneratingScreen() {
   const [phase, setPhase] = useState<Phase>("queued");
   const [secsLeft, setSecsLeft] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notify, setNotify] = useState(false);
-  const notifyRef = useRef(false);
+  const [promptOpen, setPromptOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
   const finish = (videoId: string, url?: string) => {
     markDone(videoId, url);
     haptic(20);
-    if (notifyRef.current && "Notification" in window && Notification.permission === "granted") {
-      try {
-        new Notification("Your Velune video is ready");
-      } catch {
-        /* some phones only allow notifications from an installed app */
-      }
-    }
     window.setTimeout(() => go(router, `/video?id=${videoId}`, true), 260);
   };
 
@@ -129,7 +131,7 @@ export default function GeneratingScreen() {
         } else if (d.status === "failed") {
           state = "failed";
           stopped = true;
-          const msg = "This one didn't render. Try again in a moment.";
+          const msg = friendlyError(d.error);
           markFailed(id, msg);
           setPhase("failed");
           setError(msg);
@@ -150,31 +152,18 @@ export default function GeneratingScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  const askNotify = async () => {
-    haptic();
-    notifyRef.current = true;
-    setNotify(true);
-    if ("Notification" in window && Notification.permission === "default") {
-      try {
-        await Notification.requestPermission();
-      } catch {
-        /* ignore */
-      }
-    }
-  };
-
   const pct = Math.floor(progress * 100);
   const done = phase === "done";
   const real = Boolean(video?.real);
 
   let step: string;
   if (done) step = "Done";
-  else if (real) step = phase === "queued" ? "Waking up the GPU" : pct < 88 ? "Rendering frames" : "Adding sound";
+  else if (real) step = phase === "queued" ? "Getting ready" : pct < 88 ? "Rendering frames" : "Adding sound";
   else step = (DEMO_STEPS.find((s) => pct < s.until) ?? DEMO_STEPS[2]).label;
 
   let footText: string;
   if (done) footText = "Opening…";
-  else if (phase === "queued" && real) footText = "First video can take 2–3 min · you can leave";
+  else if (phase === "queued" && real) footText = "Usually under a minute · you can leave";
   else footText = secsLeft ? `About ${secsLeft}s left · you can leave` : "Starting…";
 
   if (id && !loaded) return <div className="screen" />;
@@ -257,7 +246,14 @@ export default function GeneratingScreen() {
         </div>
 
         <div className="gen-prompt">
-          <p>{video.prompt}</p>
+          <button
+            type="button"
+            className={`gen-prompt-text ${promptOpen ? "is-open" : ""}`}
+            onClick={() => setPromptOpen((o) => !o)}
+            aria-expanded={promptOpen}
+          >
+            {video.prompt}
+          </button>
           <span>
             {video.length} · 9:16 · {video.model}
             {video.refs ? ` · ${video.refs} ref${video.refs > 1 ? "s" : ""}` : video.hasImage ? " · From your photo" : ""}
@@ -268,10 +264,6 @@ export default function GeneratingScreen() {
 
       <footer className="gen-foot">
         <span>{footText}</span>
-        <button type="button" className="mini-btn tap" onClick={askNotify} disabled={notify}>
-          {notify ? <CheckIcon size={14} color="#5F5F64" /> : <BellIcon size={15} />}
-          {notify ? "We'll notify you" : "Notify me"}
-        </button>
       </footer>
     </div>
   );

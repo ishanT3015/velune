@@ -837,7 +837,7 @@ button.menu-option:active { transform: scale(0.97); background: #efede8; }
 
 /* generating ↔ result shared pieces */
 .gen-panel { view-transition-name: vt-frame; }
-.gen-prompt p { view-transition-name: vt-prompt; }
+.gen-prompt-text { view-transition-name: vt-prompt; }
 ::view-transition-group(*) { animation-duration: 0.38s; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
 ::view-transition-old(root) { animation: vt-out 0.18s ease-in both; }
 ::view-transition-new(root) { animation: vt-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
@@ -912,3 +912,16 @@ html[data-nav="back"] .player { animation: none !important; }
 }
 .ascii-box .ascii { animation: ascii-holo 8s ease-in-out infinite, ascii-breathe 3.2s ease-in-out infinite; }
 @keyframes ascii-breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.86; } }
+
+/* copy polish */
+.gen-foot { justify-content: center; text-align: center; white-space: nowrap; }
+.gen-foot span { overflow: hidden; text-overflow: ellipsis; }
+.gen-prompt-text {
+  padding: 0; border: none; background: none; color: var(--ink); cursor: pointer;
+  font-family: var(--display); font-weight: 500; font-size: 17px; line-height: 1.35; letter-spacing: -0.015em; text-align: center;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.gen-prompt-text.is-open { -webkit-line-clamp: unset; display: block; }
+.square-btn { flex-direction: column; gap: 3px; width: 64px; }
+.square-btn span { font-size: 10.5px; font-weight: 500; color: var(--muted-2); }
+.result .header-title { max-width: calc(100vw - 150px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 17px; }

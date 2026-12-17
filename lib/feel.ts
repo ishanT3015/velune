@@ -13,10 +13,10 @@ export function reducedMotion() {
 }
 
 export const IDEAS = [
-  "Rainy Tokyo at night, neon on wet streets",
-  "A paper boat sailing through a flooded Mumbai lane",
-  "Slow drone shot over misty tea gardens at sunrise",
-  "A cat astronaut floating past the moon",
-  "Chai pouring in slow motion, steam curling up",
-  "Old cassette tape unspooling into a galaxy",
+  "Rainy Tokyo street at night",
+  "Paper boat in a Mumbai monsoon",
+  "Drone over misty tea gardens",
+  "A cat astronaut near the moon",
+  "Chai pouring in slow motion",
+  "Cassette tape turning into a galaxy",
 ];
