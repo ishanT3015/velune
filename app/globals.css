@@ -96,6 +96,19 @@ button:focus-visible, a:focus-visible {
 @keyframes pop { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 .holo { animation: holo-shift 8s linear infinite; }
+/* logo: holo foil V + ink "elune" */
+.foil-v {
+  background:
+    repeating-linear-gradient(38deg, rgba(255, 255, 255, 0.35) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.14)),
+    linear-gradient(115deg, #ff2fb0, #ffb300 18%, #b6ff3b 36%, #14f1c8 52%, #1ea7ff 70%, #7a4dff 86%, #ff2fb0);
+  background-size: auto, auto, 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: foil 6s linear infinite;
+}
+@keyframes foil { from { background-position: 0 0, 0 0, 0% 0; } to { background-position: 0 0, 0 0, 300% 0; } }
 @keyframes holo-shift { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(360deg); } }
 
 /* header */
@@ -108,7 +121,7 @@ button:focus-visible, a:focus-visible {
   padding: calc(16px + env(safe-area-inset-top)) 20px 8px;
 }
 .brand {
-  display: flex; align-items: center; gap: 7px;
+  display: flex; align-items: center; gap: 0;
   text-decoration: none;
   font-family: var(--display);
   font-weight: 700;

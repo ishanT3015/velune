@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUpIcon, CheckIcon, ChevronIcon, GridIcon, MoonMark, PlusIcon, XIcon } from "./Icons";
+import { ArrowUpIcon, CheckIcon, ChevronIcon, GridIcon, PlusIcon, XIcon } from "./Icons";
 import { addVideo, imageCache, MODELS, newId, type Length } from "@/lib/videos";
 import { haptic, IDEAS, reducedMotion } from "@/lib/feel";
 
@@ -146,8 +146,7 @@ export default function CreateScreen() {
 
       <header className="header">
         <Link href="/" className="brand tap" aria-label="Velune home">
-          <MoonMark />
-          Velune
+          <span className="foil-v">V</span>elune
         </Link>
         <Link href="/library" className="icon-btn tap" aria-label="Your videos" onClick={() => haptic()}>
           <GridIcon />
