@@ -1,0 +1,42 @@
+name: Deploy video backend (Modal)
+
+# Run it by hand from the repo's Actions tab.
+# Needs repo secrets MODAL_TOKEN_ID and MODAL_TOKEN_SECRET (Modal → Settings → API tokens).
+# Optional secret HF_TOKEN if Hugging Face asks for the MiniMax H3 license approval.
+on:
+  workflow_dispatch:
+    inputs:
+      download_weights:
+        description: "Download the FastH3 weights into the Modal Volume (first run only, ~30–60 min)"
+        type: boolean
+        default: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install modal
+      - name: Hugging Face token secret
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: modal secret create velune-hf "HF_TOKEN=${HF_TOKEN}" --force
+      - name: Deploy
+        run: modal deploy modal/velune_h3.py
+      - name: Download weights
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.download_weights }}
+        run: modal run modal/velune_h3.py::download
+      - name: Backend URL
+        run: |
+          python - <<'EOF'
+          import modal
+          fn = modal.Function.from_name("velune-h3", "api")
+          print("MODAL_API_URL =", fn.get_web_url())
+          EOF

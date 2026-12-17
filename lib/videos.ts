@@ -1,5 +1,5 @@
-// Demo store: keeps the user's generations in this browser only.
-// Swap these functions for real API calls when the GPU backend is live.
+// Keeps the user's generations in this browser (no accounts yet).
+// Real videos carry a jobId from the Modal backend and, once done, a url to the mp4.
 
 export type Length = "5s" | "10s" | "15s";
 
@@ -10,7 +10,11 @@ export type Video = {
   length: Length;
   hasImage: boolean;
   createdAt: number;
-  status: "generating" | "done";
+  status: "generating" | "done" | "failed";
+  real?: boolean;
+  jobId?: string;
+  url?: string;
+  error?: string;
 };
 
 export const MODELS = [
@@ -35,7 +39,7 @@ function save(list: Video[]) {
   try {
     window.localStorage.setItem(KEY, JSON.stringify(list.slice(0, 60)));
   } catch {
-    /* storage full or blocked: demo keeps working without history */
+    /* storage full or blocked: keeps working without history */
   }
 }
 
@@ -52,6 +56,20 @@ export function getVideo(id: string | null): Video | undefined {
   return loadVideos().find((v) => v.id === id);
 }
 
-export function markDone(id: string) {
-  save(loadVideos().map((v) => (v.id === id ? { ...v, status: "done" } : v)));
+export function markDone(id: string, url?: string) {
+  save(loadVideos().map((v) => (v.id === id ? { ...v, status: "done", ...(url ? { url } : {}) } : v)));
+}
+
+export function markFailed(id: string, error: string) {
+  save(loadVideos().map((v) => (v.id === id ? { ...v, status: "failed", error } : v)));
+}
+
+// Asks the server once per page load whether the GPU backend is switched on.
+let modePromise: Promise<boolean> | null = null;
+export function isRealMode(): Promise<boolean> {
+  modePromise ??= fetch("/api/config", { cache: "no-store" })
+    .then((r) => r.json())
+    .then((d: { real?: boolean }) => Boolean(d.real))
+    .catch(() => false);
+  return modePromise;
 }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUpIcon, CheckIcon, ChevronIcon, GridIcon, PlusIcon, XIcon } from "./Icons";
-import { addVideo, imageCache, MODELS, newId, type Length } from "@/lib/videos";
+import { addVideo, imageCache, isRealMode, MODELS, newId, type Length } from "@/lib/videos";
 import { haptic, IDEAS, reducedMotion } from "@/lib/feel";
 
 const LENGTHS: Length[] = ["5s", "10s", "15s"];
@@ -56,10 +56,16 @@ export default function CreateScreen() {
   const [image, setImage] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [real, setReal] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const placeholder = useTypewriter(!prompt && !focused);
+
+  useEffect(() => {
+    isRealMode().then(setReal);
+  }, []);
 
   useEffect(() => {
     const p = params.get("prompt");
@@ -105,11 +111,42 @@ export default function CreateScreen() {
 
   const canGo = prompt.trim().length > 0 && !leaving;
 
-  const generate = () => {
+  const generate = async () => {
     if (!canGo) return;
     haptic(14);
     setLeaving(true);
+    setError(null);
     const id = newId();
+
+    if (real) {
+      try {
+        const res = await fetch("/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: prompt.trim(), length }),
+        });
+        const data = (await res.json()) as { id?: string; error?: string };
+        if (!res.ok || !data.id) throw new Error(data.error || "Couldn't start your video. Try again.");
+        addVideo({
+          id,
+          prompt: prompt.trim(),
+          model,
+          length,
+          hasImage: false,
+          createdAt: Date.now(),
+          status: "generating",
+          real: true,
+          jobId: data.id,
+        });
+        router.push(`/generating?id=${id}`);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Couldn't start your video. Try again.");
+        setLeaving(false);
+        haptic(30);
+      }
+      return;
+    }
+
     if (image) imageCache.set(id, image);
     addVideo({
       id,
@@ -243,6 +280,7 @@ export default function CreateScreen() {
 
           <div className="row">
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={pickImage} />
+            {!real && (
             <button
               type="button"
               className={`round-btn tap ${image ? "is-on" : ""}`}
@@ -254,6 +292,7 @@ export default function CreateScreen() {
             >
               <PlusIcon color={image ? "#fff" : "#111"} />
             </button>
+            )}
 
             <button
               type="button"
@@ -299,7 +338,14 @@ export default function CreateScreen() {
             </button>
           </div>
         </div>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
       </form>
+
+      <p className="powered">Powered by MiniMax H3</p>
     </div>
   );
 }

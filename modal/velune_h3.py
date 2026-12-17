@@ -1,0 +1,235 @@
+"""Velune video backend: FastH3 (4-step distilled MiniMax H3) on one Modal B200.
+
+Deploy:   modal deploy modal/velune_h3.py
+Weights:  modal run modal/velune_h3.py::download      (one time, ~150 GB into the Volume)
+
+Web API (served by the `api` function, protected with Modal proxy auth):
+  POST /generate {"prompt": str, "seconds": 5|10|15}  -> {"id": str}
+  GET  /status/{id}                                   -> {"status": "queued"|"running"|"done"|"failed", ...}
+The finished mp4 is served by the public `video` function at an unguessable id.
+
+Built with MiniMax H3 — licensed under the MiniMax H3 Community License Agreement.
+"""
+
+from __future__ import annotations
+
+import os
+import time
+import uuid
+
+import modal
+
+APP_NAME = "velune-h3"
+MODEL_REPO = "FastVideo/FastVideo-FastH3-4-step-Preview-v1-VSA-DataFree"
+FASTVIDEO_COMMIT = "4c41c999980f4597d768342d5be3dd7dcd5d25b9"
+
+MODEL_DIR = "/vol/models/fasth3"
+OUT_DIR = "/vol/out"
+
+# Legal H3 frame counts are 17n+5 (24 fps).
+FRAMES = {5: 124, 10: 243, 15: 345}
+# Vertical 9:16, 768p short side.
+WIDTH, HEIGHT = 768, 1344
+
+volume = modal.Volume.from_name("velune-h3", create_if_missing=True)
+jobs = modal.Dict.from_name("velune-h3-jobs", create_if_missing=True)
+hf_secret = modal.Secret.from_name("velune-hf", required_keys=[])
+
+gpu_image = (
+    modal.Image.from_registry("nvidia/cuda:13.0.1-devel-ubuntu24.04", add_python="3.12")
+    .apt_install("git", "ffmpeg", "libgl1", "libglib2.0-0")
+    .pip_install("uv")
+    .run_commands(
+        "git clone https://github.com/hao-ai-lab/FastVideo.git /src/fastvideo",
+        f"git -C /src/fastvideo checkout {FASTVIDEO_COMMIT}",
+        "cd /src/fastvideo && UV_TORCH_BACKEND=cu130 uv pip install --system "
+        "--no-sources-package fastvideo-kernel -e '.[fasth3]'",
+        "uv pip install --system hf_transfer 'huggingface_hub>=0.34' 'fastapi[standard]'",
+    )
+    .env({
+        "HF_HOME": "/vol/hf",
+        "HF_HUB_ENABLE_HF_TRANSFER": "1",
+        "TORCHINDUCTOR_CACHE_DIR": "/vol/cache/inductor",
+        "TRITON_CACHE_DIR": "/vol/cache/triton",
+        # Same backend switches as FastVideo's basic_fasth3_simplified.py.
+        "FASTVIDEO_FA4": "1",
+        "FASTVIDEO_MINIMAX_H3_FUSIONS": "all",
+        "FASTVIDEO_VSA_PTX_BLACKWELL": "0",
+        "FASTVIDEO_STAGE_LOGGING": "1",
+    })
+)
+
+web_image = modal.Image.debian_slim(python_version="3.12").pip_install("fastapi[standard]")
+
+app = modal.App(APP_NAME)
+
+
+def _clean_hf_token() -> None:
+    if not os.environ.get("HF_TOKEN"):
+        os.environ.pop("HF_TOKEN", None)
+
+
+@app.function(image=gpu_image, volumes={"/vol": volume}, secrets=[hf_secret], cpu=8, memory=16384, timeout=3 * 3600)
+def download() -> str:
+    """Pull the FastH3 checkpoint (transformer, text encoder, VAEs) into the Volume once."""
+    _clean_hf_token()
+    from huggingface_hub import snapshot_download
+
+    path = snapshot_download(MODEL_REPO, local_dir=MODEL_DIR)
+    volume.commit()
+    return path
+
+
+@app.cls(
+    image=gpu_image,
+    gpu="B200",
+    cpu=16,
+    memory=262144,  # text encoder is offloaded to CPU between requests
+    volumes={"/vol": volume},
+    secrets=[hf_secret],
+    timeout=20 * 60,
+    startup_timeout=20 * 60,  # first load reads ~150 GB of weights from the Volume
+    scaledown_window=150,  # stay warm ~2.5 min after the last video, then scale to zero
+    max_containers=1,  # one GPU at a time keeps the bill predictable
+)
+class FastH3:
+    @modal.enter()
+    def load(self) -> None:
+        _clean_hf_token()
+        from fastvideo import VideoGenerator
+        from fastvideo.api import (
+            ComponentConfig,
+            CompileConfig,
+            EngineConfig,
+            GeneratorConfig,
+            OffloadConfig,
+            ParallelismConfig,
+            PipelineSelection,
+        )
+
+        model_path = MODEL_DIR if os.path.exists(os.path.join(MODEL_DIR, "model_index.json")) else MODEL_REPO
+        self.generator = VideoGenerator.from_config(
+            GeneratorConfig(
+                model_path=model_path,
+                pipeline=PipelineSelection(
+                    components=ComponentConfig(),
+                    experimental={
+                        "attention_backend": "VIDEO_SPARSE_ATTN_H3",
+                        "VSA_sparsity": 0.9,
+                        "VSA_tile_size": 64,
+                        "inference_torch_compile": False,
+                        "vae_parallel_decode": False,
+                    },
+                ),
+                engine=EngineConfig(
+                    num_gpus=1,
+                    parallelism=ParallelismConfig(tp_size=1, sp_size=1),
+                    offload=OffloadConfig(dit=False, dit_layerwise=False, text_encoder=True, vae=False),
+                    compile=CompileConfig(enabled=False),
+                ),
+            ))
+
+    @modal.method()
+    def generate(self, job_id: str, prompt: str, seconds: int) -> str:
+        from fastvideo.api import GenerationRequest, OutputConfig, SamplingConfig
+
+        jobs[job_id] = {**jobs.get(job_id, {}), "status": "running", "started": time.time()}
+        os.makedirs(OUT_DIR, exist_ok=True)
+        out_path = f"{OUT_DIR}/{job_id}.mp4"
+        request = GenerationRequest(
+            prompt=f"integrated_multimodal_description: {prompt}",
+            negative_prompt="",
+            sampling=SamplingConfig(
+                height=HEIGHT,
+                width=WIDTH,
+                num_frames=FRAMES.get(seconds, FRAMES[10]),
+                fps=24,
+                num_inference_steps=5,  # five sigma points = four DiT forwards
+                guidance_scale=1.0,
+                batch_cfg=False,
+                seed=int.from_bytes(os.urandom(4), "little") % 2_000_000_000,
+            ),
+            output=OutputConfig(output_path=out_path, save_video=True, return_frames=False),
+        )
+        result = self.generator.generate(request)
+        produced = getattr(result, "video_path", None) or out_path
+        if produced != out_path and os.path.exists(produced):
+            os.replace(produced, out_path)
+        volume.commit()
+        jobs[job_id] = {**jobs.get(job_id, {}), "status": "done", "finished": time.time()}
+        return out_path
+
+    @modal.exit()
+    def close(self) -> None:
+        try:
+            self.generator.shutdown()
+        except Exception:
+            pass
+
+
+@app.function(image=web_image, volumes={"/vol": volume})
+@modal.fastapi_endpoint(method="GET")
+def video(id: str):
+    """Public mp4 download; ids are random UUIDs."""
+    from fastapi import HTTPException
+    from fastapi.responses import FileResponse
+
+    try:
+        uuid.UUID(id)
+    except ValueError:
+        raise HTTPException(status_code=404)
+    path = f"{OUT_DIR}/{id}.mp4"
+    if not os.path.exists(path):
+        volume.reload()
+    if not os.path.exists(path):
+        raise HTTPException(status_code=404)
+    return FileResponse(path, media_type="video/mp4", headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
+@app.function(image=web_image)
+@modal.asgi_app(requires_proxy_auth=True)
+def api():
+    from fastapi import FastAPI, HTTPException
+    from pydantic import BaseModel, Field
+
+    web = FastAPI(title="Velune H3")
+
+    class GenerateBody(BaseModel):
+        prompt: str = Field(min_length=1, max_length=1200)
+        seconds: int = 10
+
+    @web.post("/generate")
+    def start(body: GenerateBody):
+        seconds = body.seconds if body.seconds in FRAMES else 10
+        job_id = str(uuid.uuid4())
+        jobs[job_id] = {"status": "queued", "created": time.time(), "seconds": seconds}
+        call = FastH3().generate.spawn(job_id, body.prompt.strip(), seconds)
+        jobs[job_id] = {**jobs[job_id], "call_id": call.object_id}
+        return {"id": job_id}
+
+    @web.get("/status/{job_id}")
+    def status(job_id: str):
+        job = jobs.get(job_id)
+        if not job:
+            raise HTTPException(status_code=404, detail="Unknown video")
+        state = job.get("status", "queued")
+        if state != "done" and job.get("call_id"):
+            try:
+                modal.FunctionCall.from_id(job["call_id"]).get(timeout=0)
+                state = "done"
+            except TimeoutError:
+                pass
+            except Exception as exc:  # the GPU job raised
+                return {"status": "failed", "error": str(exc)[:300]}
+        out = {"status": state, "seconds": job.get("seconds", 10), "now": time.time()}
+        if job.get("started"):
+            out["started"] = job["started"]
+        if state == "done":
+            out["url"] = f"{video.get_web_url()}?id={job_id}"
+        return out
+
+    @web.get("/health")
+    def health():
+        return {"ok": True}
+
+    return web

@@ -6,57 +6,148 @@ import { useEffect, useRef, useState } from "react";
 import TopBar from "./TopBar";
 import AsciiField from "./AsciiField";
 import { BellIcon, CheckIcon } from "./Icons";
-import { getVideo, markDone, type Video } from "@/lib/videos";
+import { getVideo, markDone, markFailed, type Video } from "@/lib/videos";
 import { haptic } from "@/lib/feel";
 
-const DEMO_MS = 7000; // fake render time
+const DEMO_MS = 7000; // fake render time in demo mode
 
-const STEPS = [
+// Real mode: rough render time on one warm B200 (FastH3 benchmarks + upload), in seconds.
+const RENDER_SECS: Record<string, number> = { "5s": 22, "10s": 38, "15s": 55 };
+const BOOT_SHARE = 0.12; // part of the bar used while the GPU wakes up
+const POLL_MS = 2500;
+
+const DEMO_STEPS = [
   { label: "Writing the shot", until: 12 },
   { label: "Rendering frames", until: 88 },
   { label: "Adding sound", until: 100 },
 ];
+
+type Phase = "queued" | "running" | "done" | "failed";
 
 export default function GeneratingScreen() {
   const router = useRouter();
   const id = useSearchParams().get("id");
   const [video, setVideo] = useState<Video | undefined>();
   const [progress, setProgress] = useState(0);
+  const [phase, setPhase] = useState<Phase>("queued");
+  const [secsLeft, setSecsLeft] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [notify, setNotify] = useState(false);
   const notifyRef = useRef(false);
+  const [loaded, setLoaded] = useState(false);
 
-  useEffect(() => {
-    setVideo(getVideo(id));
-  }, [id]);
+  const finish = (videoId: string, url?: string) => {
+    markDone(videoId, url);
+    haptic(20);
+    if (notifyRef.current && "Notification" in window && Notification.permission === "granted") {
+      try {
+        new Notification("Your Velune video is ready");
+      } catch {
+        /* some phones only allow notifications from an installed app */
+      }
+    }
+    window.setTimeout(() => router.replace(`/video?id=${videoId}`), 260);
+  };
 
   useEffect(() => {
     if (!id) return;
-    const start = performance.now();
-    let lastStep = 0;
-    const timer = window.setInterval(() => {
-      const p = Math.min(1, (performance.now() - start) / DEMO_MS);
-      setProgress(p);
-      const step = STEPS.findIndex((s) => p * 100 < s.until);
-      if (step !== lastStep) {
-        lastStep = step;
-        haptic(6);
-      }
-      if (p >= 1) {
-        window.clearInterval(timer);
-        markDone(id);
-        haptic(20);
-        if (notifyRef.current && "Notification" in window && Notification.permission === "granted") {
-          try {
-            new Notification("Your Velune video is ready");
-          } catch {
-            /* some phones only allow notifications from an installed app */
-          }
+    const v = getVideo(id);
+    setVideo(v);
+    setLoaded(true);
+    if (!v) return;
+    if (v.status === "done") {
+      router.replace(`/video?id=${id}`);
+      return;
+    }
+    if (v.status === "failed") {
+      setPhase("failed");
+      setError(v.error ?? "Something went wrong.");
+      return;
+    }
+
+    // Demo mode: a fixed fake timer.
+    if (!v.real || !v.jobId) {
+      const start = performance.now();
+      let lastStep = 0;
+      const timer = window.setInterval(() => {
+        const p = Math.min(1, (performance.now() - start) / DEMO_MS);
+        setProgress(p);
+        setPhase(p >= 1 ? "done" : "running");
+        setSecsLeft(Math.ceil(((1 - p) * DEMO_MS) / 1000));
+        const step = DEMO_STEPS.findIndex((s) => p * 100 < s.until);
+        if (step !== lastStep) {
+          lastStep = step;
+          haptic(6);
         }
-        window.setTimeout(() => router.replace(`/video?id=${id}`), 260);
+        if (p >= 1) {
+          window.clearInterval(timer);
+          finish(id);
+        }
+      }, 100);
+      return () => window.clearInterval(timer);
+    }
+
+    // Real mode: poll the backend; smooth the bar locally between polls.
+    const expected = RENDER_SECS[v.length] ?? 38;
+    const bootStart = Date.now();
+    let runStart: number | null = null;
+    let state: Phase = "queued";
+    let stopped = false;
+
+    const tick = window.setInterval(() => {
+      if (state === "queued") {
+        const t = (Date.now() - bootStart) / 1000;
+        setProgress(BOOT_SHARE * (1 - Math.exp(-t / 50)));
+        setSecsLeft(null);
+      } else if (state === "running" && runStart) {
+        const r = (Date.now() - runStart) / 1000 / expected;
+        const p = r < 1 ? BOOT_SHARE + (0.95 - BOOT_SHARE) * r : 0.95 + 0.04 * (1 - Math.exp(-(r - 1) * 3));
+        setProgress((prev) => Math.max(prev, p));
+        setSecsLeft(Math.max(1, Math.ceil(expected - (Date.now() - runStart) / 1000)));
       }
     }, 100);
-    return () => window.clearInterval(timer);
-  }, [id, router]);
+
+    const poll = async () => {
+      if (stopped) return;
+      try {
+        const res = await fetch(`/api/status?id=${v.jobId}`, { cache: "no-store" });
+        const d = (await res.json()) as { status?: string; started?: number; now?: number; url?: string; error?: string };
+        if (d.status === "running" && state !== "running") {
+          state = "running";
+          setPhase("running");
+          haptic(6);
+          const behind = d.started && d.now ? Math.max(0, d.now - d.started) * 1000 : 0;
+          runStart = Date.now() - behind;
+        } else if (d.status === "done") {
+          state = "done";
+          setPhase("done");
+          setProgress(1);
+          stopped = true;
+          finish(id, d.url);
+          return;
+        } else if (d.status === "failed") {
+          state = "failed";
+          stopped = true;
+          const msg = "This one didn't render. Try again in a moment.";
+          markFailed(id, msg);
+          setPhase("failed");
+          setError(msg);
+          haptic(30);
+          return;
+        }
+      } catch {
+        /* network blip: keep polling */
+      }
+      if (!stopped) window.setTimeout(poll, POLL_MS);
+    };
+    poll();
+
+    return () => {
+      stopped = true;
+      window.clearInterval(tick);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
 
   const askNotify = async () => {
     haptic();
@@ -72,11 +163,22 @@ export default function GeneratingScreen() {
   };
 
   const pct = Math.floor(progress * 100);
-  const done = pct >= 100;
-  const secsLeft = Math.ceil(((1 - progress) * DEMO_MS) / 1000);
-  const step = done ? "Done" : (STEPS.find((s) => pct < s.until) ?? STEPS[2]).label;
+  const done = phase === "done";
+  const real = Boolean(video?.real);
 
-  if (!id) {
+  let step: string;
+  if (done) step = "Done";
+  else if (real) step = phase === "queued" ? "Waking up the GPU" : pct < 88 ? "Rendering frames" : "Adding sound";
+  else step = (DEMO_STEPS.find((s) => pct < s.until) ?? DEMO_STEPS[2]).label;
+
+  let footText: string;
+  if (done) footText = "Opening…";
+  else if (phase === "queued" && real) footText = "First video can take 2–3 min · you can leave";
+  else footText = secsLeft ? `About ${secsLeft}s left · you can leave` : "Starting…";
+
+  if (id && !loaded) return <div className="screen" />;
+
+  if (!id || !video) {
     return (
       <div className="screen">
         <TopBar title="Velune" brand />
@@ -84,6 +186,25 @@ export default function GeneratingScreen() {
           <p className="sub">Nothing is being created right now.</p>
           <Link className="dark-btn tap" href="/">
             Make a video
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (phase === "failed") {
+    return (
+      <div className="screen">
+        <TopBar title="Velune" brand />
+        <div className="empty">
+          <div>
+            <p className="empty-title">That didn&apos;t work</p>
+            <p className="sub" style={{ margin: "6px 0 0" }}>
+              {error}
+            </p>
+          </div>
+          <Link className="dark-btn tap" href={`/?prompt=${encodeURIComponent(video.prompt)}`}>
+            Try again
           </Link>
         </div>
       </div>
@@ -118,19 +239,17 @@ export default function GeneratingScreen() {
           </div>
         </div>
 
-        {video && (
-          <div className="gen-prompt">
-            <p>{video.prompt}</p>
-            <span>
-              {video.length} · 9:16 · {video.model}
-              {video.hasImage ? " · From your photo" : ""}
-            </span>
-          </div>
-        )}
+        <div className="gen-prompt">
+          <p>{video.prompt}</p>
+          <span>
+            {video.length} · 9:16 · {video.model}
+            {video.hasImage ? " · From your photo" : ""}
+          </span>
+        </div>
       </section>
 
       <footer className="gen-foot">
-        <span>{done ? "Opening…" : `About ${secsLeft}s left · you can leave`}</span>
+        <span>{footText}</span>
         <button type="button" className="mini-btn tap" onClick={askNotify} disabled={notify}>
           {notify ? <CheckIcon size={14} color="#5F5F64" /> : <BellIcon size={15} />}
           {notify ? "We'll notify you" : "Notify me"}
