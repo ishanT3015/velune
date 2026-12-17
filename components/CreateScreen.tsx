@@ -82,8 +82,6 @@ export default function CreateScreen() {
 
   useEffect(() => {
     if (!menuOpen) return;
-    // the composer sits low on the screen, so bring the menu below it into view
-    window.requestAnimationFrame(() => menuRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
     const onDown = (e: PointerEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
     };
