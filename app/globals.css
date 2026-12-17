@@ -125,8 +125,9 @@ button:focus-visible, a:focus-visible {
   text-decoration: none;
   font-family: var(--display);
   font-weight: 700;
-  font-size: 22px;
-  letter-spacing: -0.03em;
+  font-size: 28px;
+  line-height: 1;
+  letter-spacing: -0.04em;
 }
 .header-title {
   font-family: var(--display);
