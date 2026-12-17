@@ -14,7 +14,7 @@ export default function LibraryScreen() {
   }, []);
 
   return (
-    <>
+    <div className="screen">
       <TopBar title="Your videos" />
 
       {videos && videos.length === 0 && (
@@ -22,7 +22,7 @@ export default function LibraryScreen() {
           <p className="sub" style={{ margin: 0 }}>
             Your videos will show up here.
           </p>
-          <Link className="dark-btn" href="/">
+          <Link className="dark-btn tap" href="/">
             Make your first video
           </Link>
         </div>
@@ -30,8 +30,8 @@ export default function LibraryScreen() {
 
       {videos && videos.length > 0 && (
         <div className="grid">
-          {videos.map((v) => (
-            <Link key={v.id} href={`/video?id=${v.id}`} className="tile">
+          {videos.map((v, i) => (
+            <Link key={v.id} href={`/video?id=${v.id}`} className="tile" style={{ animationDelay: `${Math.min(i, 8) * 60}ms` }}>
               <div className="tile-img">
                 <DemoClip still />
                 <span className="tile-badge">{v.length}</span>
@@ -41,6 +41,6 @@ export default function LibraryScreen() {
           ))}
         </div>
       )}
-    </>
+    </div>
   );
 }

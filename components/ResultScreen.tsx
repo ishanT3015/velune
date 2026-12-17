@@ -7,6 +7,7 @@ import TopBar from "./TopBar";
 import { DownloadIcon, PlayIcon, RemixIcon, ShareIcon } from "./Icons";
 import DemoClip, { DEMO_DURATION } from "./DemoClip";
 import { getVideo, type Video } from "@/lib/videos";
+import { haptic } from "@/lib/feel";
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -28,9 +29,13 @@ export default function ResultScreen() {
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  const toggle = () => setPlaying((p) => !p);
+  const toggle = () => {
+    haptic();
+    setPlaying((p) => !p);
+  };
 
   const share = async () => {
+    haptic();
     const data = { title: "Made with Velune", text: video?.prompt ?? "A video made with Velune", url: window.location.href };
     try {
       if (navigator.share) {
@@ -47,7 +52,7 @@ export default function ResultScreen() {
   const prompt = video?.prompt ?? "Rainy Tokyo at night, neon on wet streets";
 
   return (
-    <>
+    <div className="screen">
       <TopBar title="Your video" />
 
       <div className="player">
@@ -70,11 +75,16 @@ export default function ResultScreen() {
         </div>
       </div>
 
-      <p className="caption">{prompt}</p>
-      <p className="demo-note">Demo mode · this is a sample video</p>
+      <p className="caption rise" style={{ animationDelay: "250ms" }}>
+        {prompt}
+      </p>
+      <p className="demo-note rise" style={{ animationDelay: "320ms" }}>Demo mode · this is a sample video</p>
 
-      <div className="result-actions">
-        <button type="button" className="action" onClick={() => setToast("Saving turns on with real videos")}>
+      <div className="result-actions rise" style={{ animationDelay: "400ms" }}>
+        <button type="button" className="action" onClick={() => {
+            haptic();
+            setToast("Saving turns on with real videos");
+          }}>
           <span className="action-circle dark">
             <DownloadIcon />
           </span>
@@ -86,7 +96,7 @@ export default function ResultScreen() {
           </span>
           Share
         </button>
-        <Link className="action" href={`/?prompt=${encodeURIComponent(prompt)}`}>
+        <Link className="action" href={`/?prompt=${encodeURIComponent(prompt)}`} onClick={() => haptic()}>
           <span className="action-circle">
             <RemixIcon />
           </span>
@@ -99,6 +109,6 @@ export default function ResultScreen() {
           {toast}
         </div>
       )}
-    </>
+    </div>
   );
 }

@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import TopBar from "./TopBar";
+import { CheckIcon } from "./Icons";
 import { getVideo, markDone, type Video } from "@/lib/videos";
+import { haptic } from "@/lib/feel";
 
 const DEMO_MS = 7000; // fake render time
 
@@ -21,6 +23,12 @@ function wavePath(amp: number, period: number, phase: number) {
 const WAVE_A = wavePath(5, 110, 0);
 const WAVE_B = wavePath(7, 146.67, 1.6);
 
+const STEPS = [
+  { label: "Script", until: 12 },
+  { label: "Frames", until: 88 },
+  { label: "Sound", until: 100 },
+];
+
 export default function GeneratingScreen() {
   const router = useRouter();
   const id = useSearchParams().get("id");
@@ -36,12 +44,19 @@ export default function GeneratingScreen() {
   useEffect(() => {
     if (!id) return;
     const start = performance.now();
+    let lastStep = 0;
     const timer = window.setInterval(() => {
       const p = Math.min(1, (performance.now() - start) / DEMO_MS);
       setProgress(p);
+      const step = STEPS.findIndex((s) => p * 100 < s.until);
+      if (step !== lastStep) {
+        lastStep = step;
+        haptic(6);
+      }
       if (p >= 1) {
         window.clearInterval(timer);
         markDone(id);
+        haptic(20);
         if (notifyRef.current && "Notification" in window && Notification.permission === "granted") {
           try {
             new Notification("Your Velune video is ready");
@@ -49,13 +64,14 @@ export default function GeneratingScreen() {
             /* some phones only allow notifications from an installed app */
           }
         }
-        router.replace(`/video?id=${id}`);
+        window.setTimeout(() => router.replace(`/video?id=${id}`), 650);
       }
-    }, 120);
+    }, 100);
     return () => window.clearInterval(timer);
   }, [id, router]);
 
   const askNotify = async () => {
+    haptic();
     notifyRef.current = true;
     setNotify(true);
     if ("Notification" in window && Notification.permission === "default") {
@@ -68,32 +84,31 @@ export default function GeneratingScreen() {
   };
 
   const pct = Math.floor(progress * 100);
-  const stage = pct < 12 ? "Writing the shot" : pct < 88 ? "Rendering frames" : pct < 100 ? "Adding sound" : "Done";
+  const done = pct >= 100;
   const secsLeft = Math.ceil(((1 - progress) * DEMO_MS) / 1000);
-  const left = pct >= 100 ? "Opening…" : `About ${secsLeft}s left`;
 
   if (!id) {
     return (
-      <>
+      <div className="screen">
         <TopBar title="Velune" brand />
         <div className="empty">
           <p className="sub">Nothing is being created right now.</p>
-          <Link className="dark-btn" href="/">
+          <Link className="dark-btn tap" href="/">
             Make a video
           </Link>
         </div>
-      </>
+      </div>
     );
   }
 
   return (
-    <>
+    <div className="screen">
       <TopBar title="Velune" brand />
 
       <section className="center-stage">
-        <h1 className="gen-title">Creating your video</h1>
+        <h1 className="gen-title rise">{done ? "Your video is ready" : "Creating your video"}</h1>
         <div
-          className="fillbox"
+          className={`fillbox ${done ? "is-done" : ""}`}
           role="progressbar"
           aria-label="Video progress"
           aria-valuemin={0}
@@ -116,15 +131,25 @@ export default function GeneratingScreen() {
             <small>%</small>
           </span>
         </div>
-        <div className="stage-row" aria-live="polite">
-          <span>{stage}</span>
-          <span>{left}</span>
+
+        <div className="steps rise" style={{ animationDelay: "200ms" }} aria-live="polite">
+          {STEPS.map((s, i) => {
+            const prev = i === 0 ? 0 : STEPS[i - 1].until;
+            const state = pct >= s.until ? "is-done" : pct >= prev ? "is-active" : "";
+            return (
+              <span key={s.label} className={`step ${state}`}>
+                {state === "is-done" ? <CheckIcon size={12} color="#fff" /> : <span className="step-dot" />}
+                {s.label}
+              </span>
+            );
+          })}
         </div>
+        <p className="time-left">{done ? "Opening…" : `About ${secsLeft}s left`}</p>
         <p className="sub">You can leave this screen — we&apos;ll keep going.</p>
       </section>
 
       {video && (
-        <div className="card">
+        <div className="card rise" style={{ animationDelay: "300ms" }}>
           <p>{video.prompt}</p>
           <p className="meta">
             {video.length} · 9:16 · {video.model}
@@ -133,11 +158,12 @@ export default function GeneratingScreen() {
         </div>
       )}
 
-      <div className="actions-col">
-        <button type="button" className="wide-btn" onClick={askNotify} disabled={notify}>
+      <div className="actions-col rise" style={{ animationDelay: "380ms" }}>
+        <button type="button" className="wide-btn tap" onClick={askNotify} disabled={notify}>
+          {notify && <CheckIcon size={16} color="#5F5F64" />}
           {notify ? "We'll let you know" : "Notify me when it's ready"}
         </button>
       </div>
-    </>
+    </div>
   );
 }
