@@ -91,19 +91,26 @@ export default function LibraryScreen() {
                     {making ? (
                       <span className="making-dot" aria-hidden="true" />
                     ) : v.url ? (
-                      <video
-                        className="tile-video"
-                        src={`${v.url}#t=0.5`}
-                        muted
-                        playsInline
-                        loop
-                        preload="metadata"
-                        onPointerEnter={(e) => e.currentTarget.play().catch(() => {})}
-                        onPointerLeave={(e) => {
-                          e.currentTarget.pause();
-                          e.currentTarget.currentTime = 0.5;
-                        }}
-                      />
+                      <>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img className="tile-video" src={`${v.url}&thumb=1`} alt="" loading="lazy" />
+                        <video
+                          className="tile-video tile-preview"
+                          src={v.url}
+                          muted
+                          playsInline
+                          loop
+                          preload="none"
+                          onPointerEnter={(e) => {
+                            e.currentTarget.style.opacity = "1";
+                            e.currentTarget.play().catch(() => {});
+                          }}
+                          onPointerLeave={(e) => {
+                            e.currentTarget.style.opacity = "0";
+                            e.currentTarget.pause();
+                          }}
+                        />
+                      </>
                     ) : (
                       <DemoClip still />
                     )}

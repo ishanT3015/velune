@@ -128,6 +128,7 @@ export default function ResultScreen() {
             ref={videoRef}
             className="player-video"
             src={src}
+            poster={`${src}&thumb=1`}
             playsInline
             preload="auto"
             loop

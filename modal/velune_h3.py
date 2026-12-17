@@ -62,7 +62,7 @@ gpu_image = (
     })
 )
 
-web_image = modal.Image.debian_slim(python_version="3.12").pip_install("fastapi[standard]")
+web_image = modal.Image.debian_slim(python_version="3.12").apt_install("ffmpeg").pip_install("fastapi[standard]")
 
 app = modal.App(APP_NAME)
 
@@ -230,8 +230,8 @@ class FastH3:
 
 @app.function(image=web_image, volumes={"/vol": volume})
 @modal.fastapi_endpoint(method="GET")
-def video(id: str):
-    """Public mp4 download; ids are random UUIDs."""
+def video(id: str, thumb: int = 0):
+    """Public mp4 download (or ?thumb=1 for a jpg poster); ids are random UUIDs."""
     from fastapi import HTTPException
     from fastapi.responses import FileResponse
 
@@ -243,6 +243,21 @@ def video(id: str):
     if not os.path.exists(path):
         volume.reload()
     if not os.path.exists(path):
+        raise HTTPException(status_code=404)
+    if thumb:
+        jpg = f"{OUT_DIR}/{id}.jpg"
+        if not os.path.exists(jpg):
+            import subprocess
+
+            subprocess.run(
+                ["ffmpeg", "-y", "-loglevel", "error", "-ss", "0.6", "-i", path, "-frames:v", "1",
+                 "-vf", "scale=432:-2", "-q:v", "4", jpg],
+                check=False, timeout=30,
+            )
+            if os.path.exists(jpg):
+                volume.commit()
+        if os.path.exists(jpg):
+            return FileResponse(jpg, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=31536000, immutable"})
         raise HTTPException(status_code=404)
     return FileResponse(path, media_type="video/mp4", headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
