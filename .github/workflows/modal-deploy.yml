@@ -42,13 +42,17 @@ jobs:
           else
             modal secret create velune-hf "VELUNE_NO_HF=1" --force
           fi
-      - name: Deploy
-        run: modal deploy modal/velune_h3.py
+      # One-time preparation runs before the deploy, so the first snapshot is built from the finished files.
       - name: Download weights
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.download_weights }}
         run: modal run modal/velune_h3.py::download
       - name: FP8 text encoder (one time, CPU)
         run: modal run modal/velune_h3.py::convert_text_encoder
+      - name: AdaLN table (one time, GPU)
+        continue-on-error: true  # without it the backend still works, it just loads 26 GB more
+        run: modal run modal/velune_h3.py::dump_adaln_table
+      - name: Deploy
+        run: modal deploy modal/velune_h3.py
       - name: Build GPU snapshot (one cold start)
         run: |
           python - <<'EOF'

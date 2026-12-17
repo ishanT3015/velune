@@ -27,6 +27,9 @@ API_KEY_SHA256 = "fb2360237abb6d39c51cf45a9fa808383300feb5ad8942bd1ffa9386db1145
 
 MODEL_DIR = "/vol/models/fasth3"
 TE_FP8_DIR = "/vol/models/fasth3-te-fp8"  # block-FP8 text encoder: 35.5 GB instead of 66.7 GB
+# Precomputed AdaLN modulation for FastH3's fixed 4-step ladder. With it, FastVideo never loads the
+# 26 GB of AdaLN projection weights (exact: the modulation is a pure function of the timestep).
+ADALN_TABLE = "/vol/models/fasth3-adaln/adaln_table.pt"
 OUT_DIR = "/vol/out"
 
 # Legal H3 frame counts are 17n+5 (24 fps).
@@ -111,14 +114,112 @@ def _make_streamable(path: str) -> None:
 
 
 @app.function(image=web_image, volumes={"/vol": volume}, cpu=4, memory=4096, timeout=300)
-def finish_video(job_id: str) -> None:
-    """CPU-only: make the mp4 stream smoothly, then mark the job done."""
-    volume.reload()
+def finish_video(job_id: str, data: bytes | None = None) -> None:
+    """CPU-only: save the mp4 handed over by the GPU, make it stream smoothly, then mark the job done."""
+    os.makedirs(OUT_DIR, exist_ok=True)
     path = f"{OUT_DIR}/{job_id}.mp4"
+    if data:
+        with open(path, "wb") as f:
+            f.write(data)
+    else:
+        volume.reload()
     if os.path.exists(path):
         _make_streamable(path)
         volume.commit()
     jobs[job_id] = {**jobs.get(job_id, {}), "status": "done", "finished": time.time()}
+
+
+def _build_generator(*, use_adaln_table: bool, offload_text_encoder: bool):
+    """Same FastH3 setup for the snapshot class and the one-time AdaLN dump."""
+    _clean_hf_token()
+    # Never download on the GPU: it bills B200 time. Weights come from the Volume only.
+    if not (os.path.isdir(MODEL_DIR) and os.listdir(MODEL_DIR)):
+        raise RuntimeError(f"Weights missing in {MODEL_DIR}; run the download function first")
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    # Native Blackwell sparse-attention kernel; FastVideo falls back to Triton by itself if it isn't installed.
+    os.environ["FASTVIDEO_VSA_PTX_BLACKWELL"] = "1"
+    if use_adaln_table and os.path.exists(ADALN_TABLE):
+        os.environ["FASTVIDEO_H3_ADALN_TABLE"] = ADALN_TABLE
+        print(f"[velune] AdaLN table found: skipping the 26 GB of AdaLN weights", flush=True)
+
+    from fastvideo import VideoGenerator
+    from fastvideo.api import (
+        ComponentConfig,
+        CompileConfig,
+        EngineConfig,
+        GeneratorConfig,
+        OffloadConfig,
+        ParallelismConfig,
+        PipelineSelection,
+    )
+
+    return VideoGenerator.from_config(
+        GeneratorConfig(
+            model_path=MODEL_DIR,
+            pipeline=PipelineSelection(
+                components=ComponentConfig(
+                    text_encoder_weights=TE_FP8_DIR if os.path.exists(os.path.join(TE_FP8_DIR, "config.json")) else None
+                ),
+                experimental={
+                    "attention_backend": "VIDEO_SPARSE_ATTN_H3",
+                    "VSA_sparsity": 0.9,
+                    "VSA_tile_size": 64,
+                    "inference_torch_compile": False,
+                    "vae_parallel_decode": False,
+                },
+            ),
+            engine=EngineConfig(
+                num_gpus=1,
+                parallelism=ParallelismConfig(tp_size=1, sp_size=1),
+                offload=OffloadConfig(dit=False, dit_layerwise=False, text_encoder=offload_text_encoder, vae=False,
+                                      lazy_module_load=False),
+                compile=CompileConfig(enabled=False),
+            ),
+        ))
+
+
+def _request(prompt: str, seconds: int, out_path: str, seed: int):
+    from fastvideo.api import GenerationRequest, OutputConfig, SamplingConfig
+
+    return GenerationRequest(
+        prompt=f"integrated_multimodal_description: {prompt}",
+        negative_prompt="",
+        sampling=SamplingConfig(
+            height=HEIGHT,
+            width=WIDTH,
+            num_frames=FRAMES.get(seconds, FRAMES[10]),
+            fps=24,
+            num_inference_steps=5,  # five sigma points = four DiT forwards
+            guidance_scale=1.0,
+            batch_cfg=False,
+            seed=seed,
+        ),
+        output=OutputConfig(output_path=out_path, save_video=True, return_frames=False),
+    )
+
+
+WARMUP_PROMPT = "A calm lake at sunrise, soft mist over the water, birds singing in the distance."
+
+
+@app.function(image=gpu_image, gpu="B200", cpu=8, memory=196608, volumes={"/vol": volume}, secrets=[hf_secret],
+              timeout=40 * 60)
+def dump_adaln_table() -> str:
+    """One time, on the GPU: record FastH3's AdaLN modulation for its fixed timestep ladder.
+
+    Runs one 5s render with FastVideo's per-timestep AdaLN cache switched on and writes the table to the Volume.
+    The timestep set is the same for every prompt, length and resolution, so one render covers all of them.
+    """
+    if os.path.exists(ADALN_TABLE):
+        return "already dumped"
+    os.makedirs(os.path.dirname(ADALN_TABLE), exist_ok=True)
+    os.environ["FASTVIDEO_H3_ADALN_CACHE"] = "1"
+    os.environ["FASTVIDEO_H3_ADALN_DUMP"] = ADALN_TABLE
+    generator = _build_generator(use_adaln_table=False, offload_text_encoder=True)
+    generator.generate(_request(WARMUP_PROMPT, 5, "/tmp/dump.mp4", seed=1000))
+    if not os.path.exists(ADALN_TABLE):
+        raise RuntimeError("AdaLN table was not written")
+    volume.commit()
+    return f"dumped {os.path.getsize(ADALN_TABLE) / 1e6:.1f} MB"
 
 
 @app.function(image=gpu_image, volumes={"/vol": volume}, cpu=8, memory=98304, timeout=2 * 3600)
@@ -160,47 +261,22 @@ class FastH3:
     def load(self) -> None:
         t0 = time.time()
         print("[velune] loading model (this run builds the snapshot)", flush=True)
-        _clean_hf_token()
-        from fastvideo import VideoGenerator
-        from fastvideo.api import (
-            ComponentConfig,
-            CompileConfig,
-            EngineConfig,
-            GeneratorConfig,
-            OffloadConfig,
-            ParallelismConfig,
-            PipelineSelection,
-        )
-
-        # Always load the copy already in the Volume. Never download on the GPU: it bills B200 time.
-        if not (os.path.isdir(MODEL_DIR) and os.listdir(MODEL_DIR)):
-            raise RuntimeError(f"Weights missing in {MODEL_DIR}; run the download function first")
-        os.environ["HF_HUB_OFFLINE"] = "1"
-        model_path = MODEL_DIR
-        self.generator = VideoGenerator.from_config(
-            GeneratorConfig(
-                model_path=model_path,
-                pipeline=PipelineSelection(
-                    components=ComponentConfig(
-                        text_encoder_weights=TE_FP8_DIR if os.path.exists(os.path.join(TE_FP8_DIR, "config.json")) else None
-                    ),
-                    experimental={
-                        "attention_backend": "VIDEO_SPARSE_ATTN_H3",
-                        "VSA_sparsity": 0.9,
-                        "VSA_tile_size": 64,
-                        "inference_torch_compile": False,
-                        "vae_parallel_decode": False,
-                    },
-                ),
-                engine=EngineConfig(
-                    num_gpus=1,
-                    parallelism=ParallelismConfig(tp_size=1, sp_size=1),
-                    # everything stays on the GPU, so a snapshot restore needs no 36 GB copy before each video
-                    offload=OffloadConfig(dit=False, dit_layerwise=False, text_encoder=False, vae=False, lazy_module_load=False),
-                    compile=CompileConfig(enabled=False),
-                ),
-            ))
+        self.generator = _build_generator(use_adaln_table=True, offload_text_encoder=False)
         print(f"[velune] model loaded in {time.time() - t0:.1f}s", flush=True)
+        # Warm up once so kernel loading / JIT happens here and lands in the snapshot, not in every video.
+        try:
+            import gc
+
+            import torch
+
+            t1 = time.time()
+            self.generator.generate(_request(WARMUP_PROMPT, 5, "/tmp/warmup.mp4", seed=1000))
+            gc.collect()
+            torch.cuda.synchronize()
+            torch.cuda.empty_cache()  # keep activation memory out of the snapshot
+            print(f"[velune] warmup done in {time.time() - t1:.1f}s", flush=True)
+        except Exception as exc:  # a failed warmup must never block real videos
+            print(f"[velune] warmup skipped: {exc}", flush=True)
 
     @modal.enter(snap=False)
     def restored(self) -> None:
@@ -208,47 +284,25 @@ class FastH3:
 
     @modal.method()
     def generate(self, job_id: str, prompt: str, seconds: int) -> str:
-        from fastvideo.api import GenerationRequest, OutputConfig, SamplingConfig
-
         jobs[job_id] = {**jobs.get(job_id, {}), "status": "running", "started": time.time()}
-        os.makedirs(OUT_DIR, exist_ok=True)
-        out_path = f"{OUT_DIR}/{job_id}.mp4"
-        request = GenerationRequest(
-            prompt=f"integrated_multimodal_description: {prompt}",
-            negative_prompt="",
-            sampling=SamplingConfig(
-                height=HEIGHT,
-                width=WIDTH,
-                num_frames=FRAMES.get(seconds, FRAMES[10]),
-                fps=24,
-                num_inference_steps=5,  # five sigma points = four DiT forwards
-                guidance_scale=1.0,
-                batch_cfg=False,
-                seed=int.from_bytes(os.urandom(4), "little") % 2_000_000_000,
-            ),
-            output=OutputConfig(output_path=out_path, save_video=True, return_frames=False),
-        )
-        result = self.generator.generate(request)
+        out_path = f"/tmp/{job_id}.mp4"
+        seed = int.from_bytes(os.urandom(4), "little") % 2_000_000_000
+        result = self.generator.generate(_request(prompt, seconds, out_path, seed))
         produced = getattr(result, "video_path", None) or out_path
-        if produced != out_path and os.path.exists(produced):
-            os.replace(produced, out_path)
-        volume.commit()
-        # re-encoding for smooth streaming runs on a cheap CPU container, not on the B200
-        finish_video.spawn(job_id)
+        with open(produced, "rb") as f:
+            data = f.read()
+        # Saving + re-encoding happen on a cheap CPU container; the B200 is free to shut down right away.
+        finish_video.spawn(job_id, data)
         jobs[job_id] = {**jobs.get(job_id, {}), "status": "encoding"}
-        return out_path
+        return job_id
 
     @modal.method()
     def ping(self) -> str:
         """Boots a container once after deploy so the snapshot exists before real users arrive."""
         return "ok"
 
-    @modal.exit()
-    def close(self) -> None:
-        try:
-            self.generator.shutdown()
-        except Exception:
-            pass
+    # No @modal.exit cleanup on purpose: a clean FastVideo shutdown took ~10 s of billed B200 time per video,
+    # and the container is discarded anyway.
 
 
 @app.function(image=web_image, volumes={"/vol": volume})
