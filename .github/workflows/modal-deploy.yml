@@ -47,6 +47,15 @@ jobs:
       - name: Download weights
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.download_weights }}
         run: modal run modal/velune_h3.py::download
+      - name: FP8 text encoder (one time, CPU)
+        run: modal run modal/velune_h3.py::convert_text_encoder
+      - name: Build GPU snapshot (one cold start)
+        run: |
+          python - <<'EOF'
+          import modal
+          cls = modal.Cls.from_name("velune-h3", "FastH3")
+          print(cls().ping.remote())
+          EOF
       - name: Backend URL
         run: |
           python - <<'EOF'

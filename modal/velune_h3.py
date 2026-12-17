@@ -26,6 +26,7 @@ FASTVIDEO_COMMIT = "4c41c999980f4597d768342d5be3dd7dcd5d25b9"
 API_KEY_SHA256 = "fb2360237abb6d39c51cf45a9fa808383300feb5ad8942bd1ffa9386db114558"
 
 MODEL_DIR = "/vol/models/fasth3"
+TE_FP8_DIR = "/vol/models/fasth3-te-fp8"  # block-FP8 text encoder: 35.5 GB instead of 66.7 GB
 OUT_DIR = "/vol/out"
 
 # Legal H3 frame counts are 17n+5 (24 fps).
@@ -82,20 +83,42 @@ def download() -> str:
     return path
 
 
+@app.function(image=gpu_image, volumes={"/vol": volume}, cpu=8, memory=98304, timeout=2 * 3600)
+def convert_text_encoder() -> str:
+    """One time, on CPU: write the FP8 text encoder next to the weights (cheap, no GPU)."""
+    import subprocess
+
+    if os.path.exists(os.path.join(TE_FP8_DIR, "config.json")):
+        return "already converted"
+    subprocess.run(
+        [
+            "python", "/src/fastvideo/scripts/checkpoint_conversion/quantize_minimax_h3_text_encoder_fp8.py",
+            "--source", f"{MODEL_DIR}/text_encoder", "--output", TE_FP8_DIR, "--device", "cpu",
+        ],
+        check=True,
+    )
+    volume.commit()
+    return "converted"
+
+
 @app.cls(
     image=gpu_image,
     gpu="B200",
-    cpu=16,
-    memory=262144,  # text encoder is offloaded to CPU between requests
+    cpu=8,
+    memory=131072,  # FP8 text encoder (~36 GB) waits in RAM between requests
     volumes={"/vol": volume},
     secrets=[hf_secret],
     timeout=20 * 60,
     startup_timeout=20 * 60,  # first load reads ~150 GB of weights from the Volume
-    scaledown_window=150,  # stay warm ~2.5 min after the last video, then scale to zero
+    scaledown_window=60,  # stay warm 1 min after the last video, then scale to zero
     max_containers=1,  # one GPU at a time keeps the bill predictable
+    # Snapshot the container (GPU memory included) right after the model loads,
+    # so later cold starts restore in seconds instead of reloading ~100 GB.
+    enable_memory_snapshot=True,
+    experimental_options={"enable_gpu_snapshot": True},
 )
 class FastH3:
-    @modal.enter()
+    @modal.enter(snap=True)
     def load(self) -> None:
         _clean_hf_token()
         from fastvideo import VideoGenerator
@@ -118,7 +141,9 @@ class FastH3:
             GeneratorConfig(
                 model_path=model_path,
                 pipeline=PipelineSelection(
-                    components=ComponentConfig(),
+                    components=ComponentConfig(
+                        text_encoder_weights=TE_FP8_DIR if os.path.exists(os.path.join(TE_FP8_DIR, "config.json")) else None
+                    ),
                     experimental={
                         "attention_backend": "VIDEO_SPARSE_ATTN_H3",
                         "VSA_sparsity": 0.9,
@@ -164,6 +189,11 @@ class FastH3:
         volume.commit()
         jobs[job_id] = {**jobs.get(job_id, {}), "status": "done", "finished": time.time()}
         return out_path
+
+    @modal.method()
+    def ping(self) -> str:
+        """Boots a container once after deploy so the snapshot exists before real users arrive."""
+        return "ok"
 
     @modal.exit()
     def close(self) -> None:
