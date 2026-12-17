@@ -11,7 +11,6 @@ The finished mp4 is served by the public `video` function at an unguessable id.
 Built with MiniMax H3 — licensed under the MiniMax H3 Community License Agreement.
 """
 
-from __future__ import annotations
 
 import os
 import time
