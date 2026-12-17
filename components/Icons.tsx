@@ -19,32 +19,58 @@ const line = (size: number, color: string, stroke: number) => ({
   focusable: false,
 });
 
-// Brand mark: holographic moon phase. Colors drift slowly (see .holo in globals.css).
-export const MoonMark = ({ size = 22 }: P) => {
-  const id = useId().replace(/[^a-zA-Z0-9]/g, "");
+// Brand mark: a moon phase in holographic foil — chrome base, drifting rainbow film,
+// fine diffraction lines and a light sweep, like a holo sticker catching light.
+export const MoonMark = ({ size = 26 }: P) => {
+  const u = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const id = (n: string) => `${n}${u}`;
+  const shape = { cx: 12, cy: 12, r: 9.5 };
   return (
-    <svg className="holo" width={size} height={size} viewBox="0 0 24 24" aria-hidden focusable={false}>
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden focusable={false}>
       <defs>
-        <linearGradient id={`hg${id}`} x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#8E7BFF" />
-          <stop offset="0.28" stopColor="#5DC9FF" />
-          <stop offset="0.5" stopColor="#6FE3B8" />
-          <stop offset="0.72" stopColor="#FFC978" />
-          <stop offset="1" stopColor="#FF8DCF" />
+        <radialGradient id={id("chrome")} cx="8.5" cy="7.5" r="15" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#FFFFFF" />
+          <stop offset="0.4" stopColor="#D3D6DF" />
+          <stop offset="1" stopColor="#6F7484" />
+        </radialGradient>
+        <linearGradient id={id("film")} x1="0" y1="0" x2="11" y2="11" gradientUnits="userSpaceOnUse" spreadMethod="reflect">
+          <stop offset="0" stopColor="#FF2FB0" />
+          <stop offset="0.18" stopColor="#FFB300" />
+          <stop offset="0.36" stopColor="#B6FF3B" />
+          <stop offset="0.52" stopColor="#14F1C8" />
+          <stop offset="0.7" stopColor="#1EA7FF" />
+          <stop offset="0.86" stopColor="#7A4DFF" />
+          <stop offset="1" stopColor="#FF2FB0" />
+          <animateTransform attributeName="gradientTransform" type="translate" values="0 0; 11 11; 0 0" dur="5s" repeatCount="indefinite" />
         </linearGradient>
-        <radialGradient id={`hs${id}`} cx="8" cy="7" r="10" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#fff" stopOpacity="0.8" />
+        <linearGradient id={id("sweep")} x1="0" y1="24" x2="24" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0.38" stopColor="#fff" stopOpacity="0" />
+          <stop offset="0.5" stopColor="#fff" stopOpacity="1" />
+          <stop offset="0.62" stopColor="#fff" stopOpacity="0" />
+          <animateTransform attributeName="gradientTransform" type="translate" values="-26 26; 26 -26; 26 -26" keyTimes="0; 0.55; 1" dur="4.2s" repeatCount="indefinite" />
+        </linearGradient>
+        <pattern id={id("lines")} width="0.45" height="0.45" patternUnits="userSpaceOnUse" patternTransform="rotate(38)">
+          <rect width="0.14" height="0.45" fill="#fff" fillOpacity="0.4" />
+        </pattern>
+        <radialGradient id={id("spec")} cx="8" cy="6.5" r="6" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.95" />
           <stop offset="1" stopColor="#fff" stopOpacity="0" />
         </radialGradient>
-        <mask id={`hm${id}`}>
+        <mask id={id("moon")}>
           <rect width="24" height="24" fill="#fff" />
           <circle cx="16.2" cy="9.4" r="7.2" fill="#000" />
         </mask>
       </defs>
-      <circle cx="12" cy="12" r="9.5" fill="none" stroke="#111" strokeOpacity="0.14" strokeWidth="0.6" />
-      <g mask={`url(#hm${id})`}>
-        <circle cx="12" cy="12" r="9.5" fill={`url(#hg${id})`} />
-        <circle cx="12" cy="12" r="9.5" fill={`url(#hs${id})`} />
+      <circle {...shape} fill="none" stroke="#111" strokeOpacity="0.12" strokeWidth="0.5" />
+      <g mask={`url(#${id("moon")})`}>
+        <circle {...shape} fill={`url(#${id("chrome")})`} />
+        <circle {...shape} fill={`url(#${id("film")})`} opacity="0.95" style={{ mixBlendMode: "hard-light" }} />
+        <circle {...shape} fill={`url(#${id("film")})`} opacity="0.55" style={{ mixBlendMode: "color-dodge" }} />
+        <circle {...shape} fill={`url(#${id("lines")})`} style={{ mixBlendMode: "overlay" }} />
+        <circle {...shape} fill={`url(#${id("spec")})`} />
+        <circle {...shape} fill={`url(#${id("sweep")})`} style={{ mixBlendMode: "screen" }} />
+        <circle cx="12" cy="12" r="9.2" fill="none" stroke="#fff" strokeOpacity="0.7" strokeWidth="0.35" />
+        <circle {...shape} fill="none" stroke="#3A3E4A" strokeOpacity="0.35" strokeWidth="0.35" />
       </g>
     </svg>
   );
