@@ -17,6 +17,7 @@ import time
 import uuid
 
 import modal
+import modal.experimental
 
 APP_NAME = "velune-h3"
 MODEL_REPO = "FastVideo/FastVideo-FastH3-4-step-Preview-v1-VSA-DataFree"
@@ -294,11 +295,14 @@ class FastH3:
         # Saving + re-encoding happen on a cheap CPU container; the B200 is free to shut down right away.
         finish_video.spawn(job_id, data)
         jobs[job_id] = {**jobs.get(job_id, {}), "status": "encoding"}
+        # Shut this B200 down as soon as this video is handed off, instead of Modal's ~15-25 s idle wait.
+        modal.experimental.stop_fetching_inputs()
         return job_id
 
     @modal.method()
     def ping(self) -> str:
         """Boots a container once after deploy so the snapshot exists before real users arrive."""
+        modal.experimental.stop_fetching_inputs()
         return "ok"
 
     # No @modal.exit cleanup on purpose: a clean FastVideo shutdown took ~10 s of billed B200 time per video,
